@@ -1,4 +1,4 @@
-import profiles from '../../content/profiles.json' with {type:'json'}
+import profiles from '../../content/profiles.json' with { type: 'json' }
 
 export type Profile = keyof typeof profiles
 export const lengthOf = (key: Profile) => profiles[key].at(-1)![0]
