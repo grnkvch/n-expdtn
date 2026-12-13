@@ -1,5 +1,5 @@
 import op from '../../content/operation.json' with {type:'json'}
-import {remaining, type Expedition} from '../core/game'
+import type {Expedition} from '../core/game'
 import { box, halo, oval, path, type Ctx } from './paint'
 
 const ink='#272938'
@@ -30,12 +30,12 @@ function post(c:Ctx,lit:boolean){
   box(c,-78,-42,2,17,ink)
   if(lit)halo(c,-79,-34,43,'#ffaf3859')
 }
-export function site(c:Ctx,s:Expedition,x:number,y:number){
-  if(x>c.canvas.width+160)return
-  const lit=s.phase==='result'&&!s.loaded
+export function site(c:Ctx,source:boolean,complete:boolean,active:boolean,x:number,y:number){
+  if(x>c.canvas.width+160||x< -120)return
+  const lit=complete&&!source
   c.save(); c.translate(x,y)
   oval(c,-22,0,96,6,'#52608066')
-  if(s.phase==='result'?lit:s.loaded)post(c,lit)
+  if(!source)post(c,lit)
   else {
     box(c,-57,-65,4,63,ink)
     path(c,'M-54 -65L-86 -59L-54 -51Z','#e36028')
@@ -43,7 +43,7 @@ export function site(c:Ctx,s:Expedition,x:number,y:number){
   }
   box(c,-42,-8,84,8,'#736f76',1,ink,2)
   box(c,-45,-10,90,3,'#c4c1bb')
-  if(s.phase==='travel'&&!s.loaded || lit)beacon(c,0,op.padY,lit)
+  if((source&&!complete&&!active) || lit)beacon(c,0,op.padY,lit)
   c.restore()
 }
 
@@ -85,7 +85,4 @@ export function crane(c:Ctx,s:Expedition){
   box(c,tx-5,hy-14,10,8,'#42404b',2,ink)
   path(c,'M'+tx+' '+(hy-6)+'v4q7 5 0 7q-6 0 -5 -4',null,ink,3)
   c.restore()
-}
-export function stationX(s:Expedition,tail:number){
-  return tail+remaining(s)+op.padX
 }
