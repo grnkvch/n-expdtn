@@ -2,6 +2,9 @@ import { box, halo, oval, path, type Ctx } from './paint'
 import { cruise } from '../core/motion'
 import { sections, type Sprites } from './vehicles'
 import { headlights, lamps } from './headlights'
+import { cabin, driver, hatch } from './cabin'
+import { crewPose } from './crewPose'
+import { onSnow } from './crew'
 import { crane } from './operation'
 import { couple, drawbarSpec } from './coupling'
 
@@ -94,6 +97,7 @@ export function train(
   s: Expedition,
 ) {
   const { distance: d, time: t } = s
+  const crew = crewPose(s)
   const { cars, axles, rolling, idle, braking } = pose
   // A low uneven engine beat, damped through the hitch. Never displace the
   // ground contacts or the crane platform while its outriggers are deployed.
@@ -116,7 +120,10 @@ export function train(
       halo(c, 35, -135, 25, '#ff9d34' + (Math.sin(t * 5) > 0 ? '72' : '22'))
     }
     c.drawImage(art.bodies[i], -220, -184, 440, 204)
-    if (i === 2) lamps(c)
+    if (i === 2) {
+      driver(c, s, crew)
+      lamps(c)
+    }
     if (i === 0) crane(c, s)
     if (braking > 0) {
       const { x, y } = sections[i].rear
@@ -129,6 +136,8 @@ export function train(
       c.restore()
     }
     if (i === 1) {
+      cabin(c, s, crew)
+      hatch(c, crew)
       if (s.gear === 'radio') {
         box(c, -124, -166, 2, 40, '#292b3a')
         for (let j = 0; j < 3; j++) box(c, -137 + j * 3, -139 - j * 10, 28 - j * 6, 2, '#353344')
@@ -163,4 +172,10 @@ export function train(
   }
   drawbar(c, pose.rearBar)
   drawbar(c, pose.frontBar)
+  if (crew.stopped) {
+    c.save()
+    c.translate(cars[1].cx, cars[1].cy)
+    onSnow(c, crew, t)
+    c.restore()
+  }
 }

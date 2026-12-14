@@ -1,3 +1,4 @@
+import op from '../content/operation.json' with { type: 'json' }
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -76,7 +77,7 @@ test('reload before and after release cannot duplicate deliveries or advance clo
   stop(s, 'lift')
   for (const loaded of [false, true]) {
     stop(s, 'lift')
-    for (const delta of [5, 3]) {
+    for (const delta of [op.prepare + 5, 3]) {
       advance(s, delta)
       const raw = encode(s, true)
       const result = restore(raw)
@@ -101,6 +102,10 @@ test('station equipment and both directions are bound to their decision', () => 
   equip(s, decisionId(s), 'radar')
   pick(s, 1)
   assert.equal(s.gear, 'radar')
+  assert.equal(s.phase, 'result')
+  assert.equal(motion(s).speed, 0)
+  assert.equal(limit(s), op.boarding)
+  end(s)
   assert.deepEqual(s.current, expected)
   end(s)
   assert.equal(s.phase, 'fork')
@@ -145,7 +150,7 @@ test('all authored profiles have flat ends', () => {
 test('bad or unknown save falls back to a new expedition', () => {
   const s = begin(0)
   s.elapsed = -10
-  for (const raw of ['{', '{}', encode(s, false), '{"version":4}']) {
+  for (const raw of ['{', '{}', encode(s, false), '{"version":5}']) {
     assert.equal(restore(raw).state.elapsed, 0)
   }
 })
@@ -210,7 +215,7 @@ test('v1 migration preserves clock, remaining decision, cargo transfer and odome
   assert.equal(remaining(pending), 576)
   s.phase = 'lift'
   const crane = load()
-  assert.equal(crane.elapsed, 6)
+  assert.equal(crane.elapsed - op.prepare, 6)
   assert.equal(remaining(crane), 0)
   end(crane)
   assert.equal(crane.loaded, true)
@@ -257,4 +262,20 @@ test('brake lights distinguish a climb from a braked descent and an accepted sto
   assert.equal(motion(s).braking, 1)
   end(s)
   assert.equal(motion(s).braking, 0)
+})
+
+test('v3 reload keeps the crane frame and the old departure deadline', () => {
+  const s = begin(1)
+  stop(s, 'lift')
+  const legacy = () => restore(JSON.stringify({ version: 3, state: s, paused: false })).state
+  s.elapsed = 4.25
+  const loaded = legacy()
+  assert.equal(limit(loaded), op.duration - 4.25)
+  end(s)
+  s.elapsed = 0.25
+  const leaving = legacy()
+  assert.equal(limit(leaving), 1.25)
+  end(leaving)
+  assert.equal(leaving.leg, 2)
+  assert.equal(leaving.loaded, true)
 })

@@ -8,10 +8,12 @@ import {
   windowSeconds,
   type Expedition,
 } from '../core/game'
+import operation from '../../content/operation.json'
 import { lengthOf } from '../world/profile'
 import { region, type Block } from '../world/blocks'
 import type { Session } from '../session'
 
+import { portrait, roles, type Role } from './portraits'
 import { icon } from './pixels'
 import { routePosition } from './route'
 import tractor from './tractor.svg'
@@ -36,14 +38,40 @@ function status(s: Expedition) {
     case 'bypass':
       return 'Проезжаем мимо'
     case 'lift':
+      if (s.elapsed < operation.prepare) return 'Подготовка'
       return s.loaded ? 'Установка' : 'Погрузка'
     case 'result':
-      return 'Груз на борту'
+      return 'Сбор экипажа'
     case 'plan':
       return 'Маяк работает'
     default:
       return 'В пути'
   }
+}
+
+function duties(s: Expedition): Record<Role, string> {
+  const post = s.current.kind === 'target'
+  const jobs = { driver: 'Ведёт состав', engineer: 'В жилом модуле', navigator: 'Сверяет маршрут' }
+  if (s.phase === 'brake') jobs.driver = 'Подводит состав'
+  if (s.phase === 'bypass') jobs.driver = 'Проезжает мимо'
+  if (s.phase === 'lift' || s.phase === 'result' || s.phase === 'plan') {
+    jobs.driver = 'У пульта тягача'
+    if (s.phase === 'result') {
+      jobs.engineer = 'Возвращается на борт'
+      if (post) jobs.navigator = jobs.engineer
+    } else if (s.phase === 'plan') {
+      jobs.engineer = 'Обсуждает маршрут'
+      jobs.navigator = 'Показывает путь'
+    } else {
+      jobs.engineer = s.elapsed < operation.prepare ? 'Выходит к платформе' : 'Управляет краном'
+      jobs.navigator = post
+        ? s.elapsed < operation.prepare
+          ? 'Выходит на стоянку'
+          : 'У площадки'
+        : 'В жилом модуле'
+    }
+  }
+  return jobs
 }
 
 export class Hud {
@@ -90,19 +118,48 @@ export class Hud {
       </footer>
       <section id="decision" aria-label="Решение экипажа" hidden></section>
       <div id="paused" hidden><button class="primary" id="resume">${icon('play')} Продолжить</button></div>
-      <dialog id="journal" aria-labelledby="log-title">
-        <div class="row"><h2 id="log-title">Бортжурнал</h2><button id="close" aria-label="Закрыть">${icon('close')}</button></div>
-        <p id="summary"></p>
-        <p id="gear"></p>
-        <ol id="history"></ol>
-        <p>Экипаж едет сам. Выбирайте маршрут и доставляйте радиомаяки на посты. Через 8 секунд экипаж выберет выделенное действие. Чтобы проехать без остановки, нажмите «Проехать мимо».</p>
-        <small id="storage"></small>
+      <dialog id="journal" aria-label="Бортжурнал и экипаж">
+        <div class="row">
+          <div class="pages" role="group" aria-label="Раздел">
+            <button id="log-title" aria-pressed="true" aria-controls="log">Бортжурнал</button>
+            <button id="crew-title" aria-pressed="false" aria-controls="crew">Экипаж</button>
+          </div>
+          <button id="close" aria-label="Закрыть">${icon('close')}</button>
+        </div>
+        <section id="crew" aria-labelledby="crew-title" hidden>
+          ${(Object.keys(roles) as Role[])
+            .map(
+              (role) => `
+            <article>
+              ${portrait(role)}
+              <h3>${roles[role]}</h3>
+              <span id="${role}"></span>
+            </article>`,
+            )
+            .join('')}
+        </section>
+        <section id="log" aria-labelledby="log-title">
+          <p id="summary"></p>
+          <p id="gear"></p>
+          <ol id="history"></ol>
+          <p>Экипаж едет сам. Выбирайте маршрут и доставляйте радиомаяки на посты. Через 8 секунд экипаж выберет выделенное действие. Чтобы проехать без остановки, нажмите «Проехать мимо».</p>
+          <small id="storage"></small>
+        </section>
       </dialog>
       <span id="warning" hidden>Сохранение недоступно</span>
       <aside id="rotate"><div class="phone"></div>Поверните телефон горизонтально</aside>
     `,
     )
     const journal = el('journal') as HTMLDialogElement
+    const showCrew = (active: boolean) => {
+      el('log').hidden = active
+      el('crew').hidden = !active
+      el('log-title').setAttribute('aria-pressed', String(!active))
+      el('crew-title').setAttribute('aria-pressed', String(active))
+      journal.scrollTop = 0
+    }
+    el('log-title').onclick = () => showCrew(false)
+    el('crew-title').onclick = () => showCrew(true)
     el('book').onclick = () => {
       session.toggle(true)
       const s = session.state
@@ -122,6 +179,8 @@ export class Hud {
           return li
         }),
       )
+      for (const [role, job] of Object.entries(duties(s))) label(role, job)
+      showCrew(false)
       journal.showModal()
     }
     el('close').onclick = () => journal.close()

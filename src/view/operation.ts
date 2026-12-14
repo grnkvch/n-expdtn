@@ -53,7 +53,7 @@ export function site(c: Ctx, source: boolean, complete: boolean, active: boolean
 
 export function crane(c: Ctx, s: Expedition) {
   const active = s.phase === 'lift'
-  const pose = cranePose(active ? s.elapsed : 0, s.loaded)
+  const pose = cranePose(active ? Math.max(0, s.elapsed - op.prepare) : 0, s.loaded)
   const { t, tx, hookY, foot } = pose
   for (const x of op.supportsX) {
     box(c, x - 4, -39, 8, 17 + foot * 20, '#b8b6b4', 1, ink, 2)

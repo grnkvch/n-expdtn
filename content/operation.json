@@ -7,7 +7,9 @@
   "supportsX": [-134, 126],
   "capture": 3,
   "release": 7,
+  "prepare": 6.5,
   "duration": 10,
+  "boarding": 6.75,
   "crane": {
     "x": -72.5,
     "y": -78,

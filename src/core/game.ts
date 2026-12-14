@@ -97,7 +97,7 @@ export function choose(s: Expedition, id: string, option: 0 | 1) {
     s.queued = directions(s)[option]
     record(s, 'Выбран маршрут · ' + region(s.queued))
     if (s.phase === 'fork') enter(s, 'travel')
-    else depart(s)
+    else enter(s, 'result')
   }
 }
 
@@ -116,9 +116,9 @@ export function limit(s: Expedition) {
     case 'bypass':
       return line.pass - s.ride
     case 'lift':
-      return operation.duration - s.elapsed
+      return operation.prepare + operation.duration - s.elapsed
     case 'result':
-      return 1.5 - s.elapsed
+      return operation.boarding - s.elapsed
     default:
       return windowSeconds - s.elapsed
   }

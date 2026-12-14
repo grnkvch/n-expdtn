@@ -1,10 +1,11 @@
+import operation from '../../content/operation.json' with { type: 'json' }
 import { block, routes, type Block } from '../world/blocks.ts'
 import { lengthOf } from '../world/profile.ts'
 import { begin, inMotion, itinerary, limit, motion, type Expedition } from './game.ts'
 import { sample } from './motion.ts'
 
 export function encode(state: Expedition, paused: boolean) {
-  return JSON.stringify({ version: 3, state, paused })
+  return JSON.stringify({ version: 4, state, paused })
 }
 function validBlock(b: Block) {
   return (
@@ -91,6 +92,14 @@ function valid(s: Expedition, version: number) {
   if (!Number.isFinite(s.position)) return false
   if (version === 1) migrateV1(s)
   if (version === 2) migrateV2(s)
+  // Older saves count from the first crane frame, with 1.5 s left to depart after loading.
+  if (version < 4) {
+    if (s.phase === 'lift') s.elapsed += operation.prepare
+    if (s.phase === 'result') {
+      if (!s.loaded) return false
+      s.elapsed += operation.boarding - 1.5
+    }
+  }
   const line = itinerary(s)
   const end = lengthOf(s.current.profile)
   if (
@@ -104,7 +113,8 @@ function valid(s: Expedition, version: number) {
     limit(s) < 0
   )
     return false
-  if (s.phase === 'plan' && (!s.installed || s.loaded)) return false
+  if (s.phase === 'plan' && (!s.installed || s.loaded || s.queued !== null)) return false
+  if (s.phase === 'result' && !s.loaded && (!s.installed || !s.queued)) return false
   const complete = s.phase === 'result' || s.phase === 'plan'
   return s.loaded === (complete ? s.current.kind === 'source' : s.current.kind === 'target')
 }
@@ -113,7 +123,7 @@ export function restore(raw: string | null) {
     try {
       const data = JSON.parse(raw)
       if (
-        [1, 2, 3].includes(data?.version) &&
+        [1, 2, 3, 4].includes(data?.version) &&
         typeof data.paused === 'boolean' &&
         valid(data.state, data.version)
       ) {
