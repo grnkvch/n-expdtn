@@ -27,7 +27,7 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
   // A low uneven engine beat, damped through the hitch. Never displace the
   // ground contacts or the crane platform while its outriggers are deployed.
   const beat = t * Math.PI * 4.6 + 0.22 * Math.sin(t * 3)
-  const vibration = idle * (0.72 * Math.sin(2 * beat) + 0.34 * Math.sin(beat))
+  const vibration = idle * (0.18 * Math.sin(2 * beat) + 0.085 * Math.sin(beat))
   const cars = sections.map(({ x, w }, index) => {
     const cx = tail + x,
       half = w / 2 - 65,
@@ -35,7 +35,7 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
       y1 = ground(cx + half)
     const lean = pitch * (index === 2 ? 0.018 : 0.008)
     const shake = index === 2 ? vibration : index === 1 ? vibration * 0.2 : 0
-    const rock = index === 2 ? idle * 0.0024 * Math.sin(beat + 0.8) : 0
+    const rock = index === 2 ? idle * 0.0006 * Math.sin(beat + 0.8) : 0
     const cy = (y0 + y1) / 2 + Math.abs(lean) * 55 + shake
     return { cx, cy, angle: Math.atan2(y1 - y0, 2 * half) + lean + rock, w }
   })
