@@ -1,17 +1,21 @@
 import { box, halo, oval, path, type Ctx } from './paint'
+import { cruise } from '../core/motion'
 import { sections, type Sprites } from './vehicles'
 
 import { crane } from './operation'
-import { inMotion, type Expedition } from '../core/game'
+import { motion, type Expedition } from '../core/game'
 
 export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail: number, s: Expedition) {
   const { distance: d, time: t } = s
-  const cars = sections.map(({ x, w }) => {
+  const { speed, pitch } = motion(s)
+  const spray = Math.min(1, speed / cruise)
+  const cars = sections.map(({ x, w }, index) => {
     const cx = tail + x,
       half = w / 2 - 65,
       y0 = ground(cx - half),
       y1 = ground(cx + half)
-    return { cx, cy: (y0 + y1) / 2, angle: Math.atan2(y1 - y0, 2 * half), w }
+    const lean = pitch * (index === 2 ? 0.018 : 0.008)
+    return { cx, cy: (y0 + y1) / 2 + Math.abs(lean) * 55, angle: Math.atan2(y1 - y0, 2 * half) + lean, w }
   })
   for (const { cx, w } of cars) {
     for (let x = cx - w / 2; x <= cx + w / 2; x += 9) oval(c, x, ground(x) + 1, 27, 4, '#4857802b')
@@ -45,7 +49,16 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
       halo(c, 35, -135, 25, '#ff9d34' + (Math.sin(t * 5) > 0 ? '72' : '22'))
     }
     c.drawImage(art.bodies[i], -220, -184, 440, 204)
-    if (i === 0) crane(c, s)
+    if (i === 0) {
+      crane(c, s)
+      if (pitch > 0) {
+        c.save()
+        c.globalAlpha = Math.min(1, pitch * 3)
+        halo(c, -153, -47, 23, '#ff4515d9')
+        box(c, -155, -51, 6, 9, '#ffb386', 2)
+        c.restore()
+      }
+    }
     if (i === 1) {
       if (s.gear === 'radio') {
         box(c, -124, -166, 2, 40, '#292b3a')
@@ -67,10 +80,17 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
         c.rotate(d / 20.5)
         c.drawImage(art.tyre, -23, -23, 46, 46)
         c.restore()
-        for (let j = 0; inMotion(s) && j < 5; j++) {
+        for (let j = 0; spray > 0 && j < 5; j++) {
           const u = (j * 0.2 + d / 71) % 1,
             px = x - 10 - u * 47
-          oval(c, px, ground(px) - 2 - 4 * Math.sin(j * 51 + u * 3), 2 + u * 6, 2, '#e9ecf270')
+          oval(
+            c,
+            px,
+            ground(px) - 2 - spray * 4 * Math.sin(j * 51 + u * 3),
+            spray * (2 + u * 6),
+            spray * 2,
+            '#e9ecf270',
+          )
         }
       }
   }

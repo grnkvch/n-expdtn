@@ -8,6 +8,8 @@ import {
   directions,
   equip,
   limit,
+  motion,
+  remaining,
   nextBlock,
   windowSeconds,
 } from '../src/core/game.ts'
@@ -33,7 +35,11 @@ test('crew waits exactly eight seconds, then only one lift runs', () => {
   assert.equal(s.phase, 'choice')
   advance(s, 0.25)
   choose(s, id, 1)
+  assert.equal(s.phase, 'brake')
+  assert.equal(remaining(s), 384)
+  end(s)
   assert.equal(s.phase, 'lift')
+  assert.equal(remaining(s), 0)
   end(s)
   assert.equal(s.loaded, true)
   end(s)
@@ -45,13 +51,20 @@ test('passing either type preserves the slot, changes district and keeps moving'
   for (const loaded of [false, true]) {
     stop(s, 'choice')
     const old = s.current
+    const v = motion(s).speed
     pick(s, 1)
+    assert.equal(s.phase, 'bypass')
+    advance(s, limit(s) - 0.125)
+    assert.equal(motion(s).speed, v)
+    end(s)
+    assert.equal(motion(s).speed, v)
     assert.equal(s.loaded, loaded)
     assert.equal(s.current.kind, old.kind)
     assert.notEqual(s.current.profile, old.profile)
     assert.equal(s.previous.complete, false)
     stop(s, 'choice')
     pick(s, 0)
+    stop(s, 'lift')
     end(s)
     assert.equal(s.loaded, !loaded)
   }
@@ -74,7 +87,7 @@ test('reload before and after release cannot duplicate deliveries or advance clo
     s = restore(encode(s, false)).state
     assert.equal(s.loaded, !loaded)
     assert.equal(s.installed, Number(loaded))
-    end(s)
+    if (!loaded) end(s)
   }
   assert.equal(s.phase, 'plan')
 })
@@ -100,6 +113,7 @@ test('station equipment and both directions are bound to their decision', () => 
   choose(s, old, 1)
   assert.equal(s.phase, 'choice')
   pick(s, 0)
+  stop(s, 'lift')
   end(s)
   end(s)
   assert.deepEqual(s.current, target)
@@ -117,8 +131,9 @@ test('long background interval equals small steps across many decisions', () => 
     b = copy.state
   }
   assert.deepEqual(seen, new Set(routes))
-  assert.deepEqual(a, b)
-  assert.ok(b.installed > 50)
+  assert.ok(Math.abs(a.distance - b.distance) < 1e-6)
+  assert.deepEqual({ ...a, distance: b.distance }, b)
+  assert.ok(b.installed > 30)
   assert.ok(b.log.length <= 8)
 })
 test('all authored profiles have flat ends', () => {
@@ -129,7 +144,68 @@ test('all authored profiles have flat ends', () => {
 test('bad or unknown save falls back to a new expedition', () => {
   const s = begin(0)
   s.elapsed = -10
-  for (const raw of ['{', '{}', encode(s, false), '{"version":2}']) {
+  for (const raw of ['{', '{}', encode(s, false), '{"version":3}']) {
     assert.equal(restore(raw).state.elapsed, 0)
   }
+})
+
+test('smooth launch, sustained climb, checked descent, moving approach and braking', () => {
+  const s = begin(2)
+  const at = (t) => {
+    advance(s, t - s.time)
+    return motion(s).speed
+  }
+  assert.deepEqual([0, 4, 8].map(at), [0, 48, 96])
+  assert.ok(at(21) < 75 && at(31) < 70)
+  assert.ok(at(46) > 100 && at(52) < 90 && at(58) > 100)
+  stop(s, 'choice')
+  assert.equal(remaining(s), 1152)
+  advance(s, 4)
+  assert.equal(remaining(s), 768)
+  pick(s, 0)
+  assert.equal(motion(s).speed, 96)
+  advance(s, 8)
+  assert.equal(motion(s).speed, 48)
+  const copy = restore(encode(s, false)).state
+  end(copy)
+  assert.equal(copy.phase, 'lift')
+  assert.equal(copy.position, lengthOf('pass'))
+  assert.equal(motion(copy).speed, 0)
+  stop(copy, 'travel')
+  assert.equal(motion(copy).speed, 0)
+  advance(copy, 4)
+  assert.equal(motion(copy).speed, 48)
+})
+
+test('all authored runs leave eight moving seconds and a flat crane pad', () => {
+  for (const profile of routes) {
+    const s = begin(91)
+    s.current.profile = profile
+    end(s)
+    assert.equal(s.phase, 'choice')
+    assert.ok(s.time > 50)
+    end(s)
+    assert.equal(motion(s).speed, 96)
+    assert.equal(remaining(s), 384)
+    assert.equal(elevation(profile, s.position), 0)
+    end(s)
+    assert.equal(motion(s).speed, 0)
+  }
+})
+
+test('v1 migration preserves clock, remaining decision, cargo transfer and odometer', () => {
+  const { ride, ...s } = begin(123)
+  Object.assign(s, { phase: 'choice', position: 2480, distance: 2480, elapsed: 6, time: 25 })
+  const load = () => restore(JSON.stringify({ state: s, version: 1, paused: false })).state
+  const pending = load()
+  assert.equal(pending.distance, 2480)
+  assert.equal(limit(pending), 2)
+  assert.equal(pending.time, 25)
+  assert.equal(remaining(pending), 576)
+  s.phase = 'lift'
+  const crane = load()
+  assert.equal(crane.elapsed, 6)
+  assert.equal(remaining(crane), 0)
+  end(crane)
+  assert.equal(crane.loaded, true)
 })

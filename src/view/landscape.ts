@@ -110,9 +110,9 @@ export function scenery() {
 export type Scenery = ReturnType<typeof scenery>
 
 function scroll(c: Ctx, buffer: HTMLCanvasElement, offset: number, y: number) {
-  const left = -Math.floor(offset % span)
-  c.drawImage(buffer, left, Math.round(y))
-  if (left + span < c.canvas.width) c.drawImage(buffer, left + span, Math.round(y))
+  const left = -(offset % span)
+  c.drawImage(buffer, left, y)
+  if (left + span < c.canvas.width) c.drawImage(buffer, left + span, y)
 }
 export function sky(c: Ctx, art: Scenery, meters: number, t: number, base: number, lift: number) {
   const w = c.canvas.width,

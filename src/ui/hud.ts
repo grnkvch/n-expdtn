@@ -4,6 +4,7 @@ import {
   decisionId,
   directions,
   nextBlock,
+  itinerary,
   progress,
   remaining,
   windowSeconds,
@@ -37,6 +38,25 @@ function label(id: string, value: string) {
   const target = el(id)
   if (target.textContent !== value) target.textContent = value
 }
+function status(s: Expedition) {
+  switch (s.phase) {
+    case 'choice':
+      return 'На подходе'
+    case 'brake':
+      return s.ride < itinerary(s).brake ? 'К площадке' : 'Торможение'
+    case 'bypass':
+      return 'Проезжаем мимо'
+    case 'lift':
+      return s.loaded ? 'Установка' : 'Погрузка'
+    case 'result':
+      return 'Груз на борту'
+    case 'plan':
+      return 'Маяк работает'
+    default:
+      return 'В пути'
+  }
+}
+
 export class Hud {
   private lastMode = ''
   constructor(private session: Session) {
@@ -134,24 +154,6 @@ export class Hud {
       this.lastMode = key
       label('area', region(s.current.profile))
       label('site', s.current.name)
-      label(
-        'status',
-        paused
-          ? 'Пауза'
-          : s.phase === 'travel'
-            ? 'В пути'
-            : s.phase === 'fork'
-              ? 'В пути'
-              : decide
-                ? 'На стоянке'
-                : s.phase === 'lift'
-                  ? s.loaded
-                    ? 'Установка'
-                    : 'Погрузка'
-                  : s.loaded
-                    ? 'Груз на борту'
-                    : 'Маяк работает',
-      )
       label('cargo', s.loaded ? 'Радиомаяк' : 'Свободна')
       label('count', String(s.installed))
       el('pause').innerHTML = icon(paused ? 'play' : 'pause')
@@ -167,6 +169,7 @@ export class Hud {
       label('seconds', String(Math.ceil(windowSeconds - s.elapsed)))
       el('timer').style.transform = 'scaleX(' + (1 - s.elapsed / windowSeconds) + ')'
     }
+    label('status', paused ? 'Пауза' : status(s))
     label('left', Math.ceil(remaining(s) / 16) + ' м')
     el('fill').style.width = progress(s) * 100 + '%'
   }

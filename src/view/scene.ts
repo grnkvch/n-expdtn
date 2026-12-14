@@ -46,7 +46,7 @@ export class PolarScene extends Phaser.Scene {
       tail = (w - 1440) * 0.5 + 329
     const lift = elevation(s.current.profile, local + 354)
     const ground = (x: number) => base + elevation(s.current.profile, local + x - tail) - lift
-    sky(c, this.landscape, d, t, base, lift)
+    sky(c, this.landscape, d, t, base, 155 * Math.tanh(lift / 155))
     road(c, ground, d, tail)
     const pad = tail + op.padX
     if (s.previous)
