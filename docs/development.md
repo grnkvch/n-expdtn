@@ -1,6 +1,6 @@
 # North expd — организация разработки
 
-**MVP 0.2.3 готов к публикации.** Предыдущая итерация сохранена в [release/0.2.2](https://github.com/grnkvch/n-expdtn/tree/release/0.2.2). Продуктовые решения и перспективы собраны в [handoff v0.31](north-expd-handoff.md).
+**MVP 0.2.3 опубликован на [GitHub Pages](https://grnkvch.github.io/n-expdtn/) 14.12.2026.** Предыдущая итерация сохранена в [release/0.2.2](https://github.com/grnkvch/n-expdtn/tree/release/0.2.2). Продуктовые решения и перспективы собраны в [handoff v0.31](north-expd-handoff.md).
 
 ## Как двигаться между этапами
 
@@ -49,7 +49,9 @@
 #### Выпуск 0.2.3
 
 - Отдельные коммиты для [холостого хода](https://github.com/grnkvch/n-expdtn/commit/e2a5228644f8f0688e73a420cde5920eec1eb27d), [сцепок](https://github.com/grnkvch/n-expdtn/commit/94555096ef701ba0cbb1676356bf0ff8994931ad) и [колеи](https://github.com/grnkvch/n-expdtn/commit/4ddbed766cf746e4b63fe216d3a26dc958870f39).
-- Следующий шаг — опубликовать сборку на GitHub Pages и сверить файлы.
+- [Исходники](https://github.com/grnkvch/n-expdtn/commit/412f7706c54410ec71187fa1284be158234a9497) и [сборка gh-pages](https://github.com/grnkvch/n-expdtn/commit/7018296c43a700248bc9aaed56264d71412a03b9). [Публикация Pages](https://github.com/grnkvch/n-expdtn/actions/runs/49228810549) завершилась успешно. Все восемь файлов сайта сверены побайтно через curl.
+- На публичной сборке повторно проверен игровой цикл. Тестовый Chromium не распознал сертификат прокси, поэтому только для этого прогона в браузере отключили проверку сертификата. curl работал с обычной проверкой TLS.
+- Следующий шаг — оценить на телефоне работу сцепок на перегибах и едва заметную вибрацию на стоянке.
 
 ### История MVP 0.2.2 · Вибрация на стоянке и в пути
 
