@@ -2,6 +2,7 @@ import { box, halo, oval, path, type Ctx } from './paint'
 import { cruise } from '../core/motion'
 import { sections, type Sprites } from './vehicles'
 
+import { headlights, lamps } from './headlights'
 import { crane } from './operation'
 import { motion, type Expedition } from '../core/game'
 
@@ -41,14 +42,14 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
   }
   for (const [i, { cx, cy, w, angle }] of cars.entries()) {
     c.save()
+    if (i === 2) headlights(c, art.lights, ground, cx, cy, angle)
     c.translate(cx, cy)
     c.rotate(angle)
     if (i === 2) {
-      path(c, 'M141 -56L349 -49L306 -2L141 -48Z', '#ffeaab42')
-      halo(c, 162, -51, 44, '#ffcf684d')
       halo(c, 35, -135, 25, '#ff9d34' + (Math.sin(t * 5) > 0 ? '72' : '22'))
     }
     c.drawImage(art.bodies[i], -220, -184, 440, 204)
+    if (i === 2) lamps(c)
     if (i === 0) {
       crane(c, s)
       if (pitch > 0) {

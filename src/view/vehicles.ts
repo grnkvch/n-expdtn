@@ -1,3 +1,4 @@
+import { lighting } from './headlights'
 import { box, gradient, halo, layer, oval, path, type Ctx } from './paint'
 const ink = '#222637',
   steel = '#545263',
@@ -99,7 +100,6 @@ function tractor(c: Ctx) {
   box(c, 32, -136, 5, 6, '#ffdf82')
   halo(c, 35, -133, 18, '#ffb73190')
   halo(c, 71, -93, 47, '#ffb53c40')
-  halo(c, 140, -52, 43, '#ffbd5238')
   stencil(c, 48, -60, '01', 13)
 }
 function habitat(c: Ctx) {
@@ -182,6 +182,7 @@ export const sections = [
 ]
 export function sprites() {
   return {
+    lights: lighting(),
     bodies: sections.map(({ paint, w }) =>
       layer(
         440,
