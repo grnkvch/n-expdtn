@@ -33,12 +33,14 @@ function stencil(c: Ctx, x: number, y: number, label: string, size: number) {
 }
 // Steady corner lamps are baked into the body. The brighter brake light
 // is drawn separately over the lower rear lens when the train slows.
-function marker(c: Ctx, x: number, y: number, rear = false) {
-  box(c, x - 5, y - 3.5, 10, 7, ink, 2)
-  box(c, x - 3.5, y - 2, 7, 4, rear ? '#ee3422' : '#f78b21', 1)
-  halo(c, x, y, 14, rear ? '#ff371c80' : '#ffae308c')
-  halo(c, x, y, 7, rear ? '#ff4327d9' : '#ffa52ddb')
-  box(c, x - 2.5, y - 1.5, 5, 2.5, rear ? '#ffae78' : '#fff1aa', 1)
+function marker(c: Ctx, x: number, y: number, w = 7, h = 4) {
+  const left = x - w / 2,
+    top = y - h / 2
+  box(c, left - 1.5, top - 1.5, w + 3, h + 3, ink, 2)
+  box(c, left, top, w, h, '#efbc14', 1)
+  halo(c, x, y, 14, '#ffdc268c')
+  halo(c, x, y, 7, '#ffe331db')
+  box(c, left + 1, top + 0.75, w - 2, h - 1.5, '#fff78a', 1)
 }
 function frame(c: Ctx, w: number) {
   box(c, -w / 2, -44, w, 22, gradient(c, -44, 22, steel, ink, '#363542'), 4, ink, 2)
@@ -113,7 +115,7 @@ function tractor(c: Ctx) {
   box(c, 32, -136, 5, 6, '#ffdf82')
   halo(c, 35, -133, 18, '#ffb73190')
   halo(c, 71, -93, 47, '#ffb53c40')
-  marker(c, -133, -89, true)
+  marker(c, -133, -89)
   marker(c, 80, -121)
   stencil(c, 48, -60, '01', 13)
 }
@@ -149,7 +151,7 @@ function habitat(c: Ctx) {
   grille(c, -94, -86, 24, 13)
   box(c, 33, -59, 14, 12, '#989197', 1, '#756c72')
   for (const x of [-184, 174]) box(c, x, -100, 9, 51, steel, 2, ink, 2)
-  marker(c, -180, -95, true)
+  marker(c, -180, -95)
   marker(c, 179, -95)
   marker(c, 179, -57)
   bolts(c, -35, -52, 6, 10)
@@ -208,10 +210,7 @@ export function sprites() {
           c.translate(220, 184)
           frame(c, w)
           paint(c)
-          box(c, rear.x - 4, rear.y - 6, 8, 12, ink, 2)
-          box(c, rear.x - 3, rear.y - 5, 6, 10, '#ac3028', 1)
-          halo(c, rear.x, rear.y, 13, '#ff321680')
-          box(c, rear.x - 2, rear.y - 4, 4, 5, '#ff9561', 1)
+          marker(c, rear.x, rear.y, 6, 10)
         },
         2,
       ),
