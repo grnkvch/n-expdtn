@@ -5,6 +5,16 @@ import { headlights, lamps } from './headlights'
 import { crane } from './operation'
 import { motion, type Expedition } from '../core/game'
 
+// Sample the same fine snow ripples under each axle group, in world pixels.
+// The odometer stays continuous across route boundaries and camera resizes.
+function ripple(x: number) {
+  return (
+    0.23 * Math.sin(0.153 * x + 0.9 * Math.sin(0.028 * x)) +
+    0.15 * Math.sin(0.259 * x + 0.6 * Math.sin(0.011 * x)) +
+    0.105 * Math.sin(0.349 * x)
+  )
+}
+
 // Short pulses of condensation dissipate in the crosswind at idle.
 function exhaust(c: Ctx, time: number, idle: number) {
   c.save()
@@ -22,7 +32,7 @@ function exhaust(c: Ctx, time: number, idle: number) {
 export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail: number, s: Expedition) {
   const { distance: d, time: t } = s
   const { speed, pitch, braking } = motion(s)
-  const spray = Math.min(1, speed / cruise)
+  const rolling = Math.min(1, speed / cruise)
   const idle = Math.max(0, 1 - speed / 40) ** 2
   // A low uneven engine beat, damped through the hitch. Never displace the
   // ground contacts or the crane platform while its outriggers are deployed.
@@ -36,8 +46,11 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
     const lean = pitch * (index === 2 ? 0.018 : 0.008)
     const shake = index === 2 ? vibration : index === 1 ? vibration * 0.2 : 0
     const rock = index === 2 ? idle * 0.0006 * Math.sin(beat + 0.8) : 0
-    const cy = (y0 + y1) / 2 + Math.abs(lean) * 55 + shake
-    return { cx, cy, angle: Math.atan2(y1 - y0, 2 * half) + lean + rock, w }
+    const rear = rolling * ripple(d + x - half)
+    const front = rolling * ripple(d + x + half)
+    const cy = (y0 + y1) / 2 + Math.abs(lean) * 55 + shake + (rear + front) / 2
+    const tilt = (0.4 * (front - rear)) / (2 * half)
+    return { cx, cy, angle: Math.atan2(y1 - y0, 2 * half) + lean + rock + tilt, w }
   })
   for (const { cx, w } of cars) {
     for (let x = cx - w / 2; x <= cx + w / 2; x += 9) oval(c, x, ground(x) + 1, 27, 4, '#4857802b')
@@ -104,15 +117,15 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
         c.rotate(d / 20.5)
         c.drawImage(art.tyre, -23, -23, 46, 46)
         c.restore()
-        for (let j = 0; spray > 0 && j < 5; j++) {
+        for (let j = 0; rolling > 0 && j < 5; j++) {
           const u = (j * 0.2 + d / 71) % 1,
             px = x - 10 - u * 47
           oval(
             c,
             px,
-            ground(px) - 2 - spray * 4 * Math.sin(j * 51 + u * 3),
-            spray * (2 + u * 6),
-            spray * 2,
+            ground(px) - 2 - rolling * 4 * Math.sin(j * 51 + u * 3),
+            rolling * (2 + u * 6),
+            rolling * 2,
             '#e9ecf270',
           )
         }
