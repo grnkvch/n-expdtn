@@ -4,7 +4,7 @@ import Phaser from 'phaser'
 import { elevation } from '../world/profile.ts'
 import { foreground, road, scenery, sky } from './landscape'
 import { sprites } from './vehicles'
-import { train } from './train'
+import { train, trainPose } from './train'
 
 import { approach, remaining } from '../core/game'
 import { site } from './operation'
@@ -47,7 +47,8 @@ export class PolarScene extends Phaser.Scene {
     const lift = elevation(s.current.profile, local + 354)
     const ground = (x: number) => base + elevation(s.current.profile, local + x - tail) - lift
     sky(c, this.landscape, d, t, base, 155 * Math.tanh(lift / 155))
-    road(c, ground, d, tail)
+    const pose = trainPose(ground, tail, s)
+    road(c, ground, d, pose.trackEnd)
     const pad = tail + op.padX
     if (s.previous)
       site(
@@ -66,7 +67,7 @@ export class PolarScene extends Phaser.Scene {
       pad + remaining(s),
       base - lift,
     )
-    train(c, this.vehicles, ground, tail, s)
+    train(c, this.vehicles, ground, pose, s)
     foreground(c, this.landscape, d, t)
   }
 }

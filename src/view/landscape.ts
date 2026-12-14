@@ -152,7 +152,7 @@ function rock(c: Ctx, x: number, y: number, k: number, shadow: string, light: st
   path(c, 'M6 -12L20 -6L26 0L14 -2Z', '#e9efff37')
   c.restore()
 }
-export function road(c: Ctx, ground: (x: number) => number, d: number, tail: number) {
+export function road(c: Ctx, ground: (x: number) => number, d: number, trackEnd: number) {
   const h = c.canvas.height,
     w = c.canvas.width
   c.beginPath()
@@ -182,11 +182,12 @@ export function road(c: Ctx, ground: (x: number) => number, d: number, tail: num
     if (i % 7 === 1) rock(c, x, y - 7, 0.28 + 0.27 * Math.sin(i * 872), '#717e9d', '#f5ece4')
   }
   c.beginPath()
-  for (let x = 0; x < tail + 700; x += 4) c.lineTo(x, ground(x) + 1)
+  for (let x = 0; x < trackEnd; x += 4) c.lineTo(x, ground(x) + 1)
+  c.lineTo(trackEnd, ground(trackEnd) + 1)
   c.strokeStyle = '#7385aa80'
   c.lineWidth = 4
   c.stroke()
-  for (let x = -d % 9; x < tail + 700; x += 9) box(c, x, ground(x), 4, 3, '#65799985')
+  for (let x = -d % 9; x < trackEnd; x += 9) box(c, x, ground(x), Math.min(4, trackEnd - x), 3, '#65799985')
 }
 export function foreground(c: Ctx, art: Scenery, d: number, t: number) {
   const { width: w, height: h } = c.canvas

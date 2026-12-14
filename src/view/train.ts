@@ -57,15 +57,11 @@ function exhaust(c: Ctx, time: number, idle: number) {
   c.restore()
 }
 
-export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail: number, s: Expedition) {
-  const { distance: d, time: t } = s
+export function trainPose(ground: (x: number) => number, tail: number, s: Expedition) {
+  const d = s.distance
   const { speed, pitch, braking } = motion(s)
   const rolling = Math.min(1, speed / cruise)
   const idle = Math.max(0, 1 - speed / 40) ** 2
-  // A low uneven engine beat, damped through the hitch. Never displace the
-  // ground contacts or the crane platform while its outriggers are deployed.
-  const beat = t * Math.PI * 4.6 + 0.22 * Math.sin(t * 3)
-  const vibration = idle * (0.072 * Math.sin(2 * beat) + 0.034 * Math.sin(beat))
   const [platform, habitat, tractor] = sections.map(({ x, w }, index) => {
     const cx = tail + x,
       half = w / 2 - 65,
@@ -81,11 +77,33 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
   const rearHitch = couple(habitat, platform, rearBar)
   const frontHitch = couple(habitat, tractor, frontBar)
   const cars = [rearHitch.frame, habitat, frontHitch.frame]
+  // The wheel centres and the end of the tread share the same final pose.
+  const axles = cars.map(({ cx, w }) => {
+    const half = w / 2 - 65
+    return [cx - half - 22.5, cx - half + 22.5, cx + half - 22.5, cx + half + 22.5]
+  })
+  const trackEnd = axles[2][3]
+  return { cars, axles, trackEnd, rearBar: rearHitch.bar, frontBar: frontHitch.bar, rolling, idle, braking }
+}
+
+export function train(
+  c: Ctx,
+  art: Sprites,
+  ground: (x: number) => number,
+  pose: ReturnType<typeof trainPose>,
+  s: Expedition,
+) {
+  const { distance: d, time: t } = s
+  const { cars, axles, rolling, idle, braking } = pose
+  // A low uneven engine beat, damped through the hitch. Never displace the
+  // ground contacts or the crane platform while its outriggers are deployed.
+  const beat = t * Math.PI * 4.6 + 0.22 * Math.sin(t * 3)
+  const vibration = idle * (0.072 * Math.sin(2 * beat) + 0.034 * Math.sin(beat))
   for (const { cx, w } of cars) {
     for (let x = cx - w / 2; x <= cx + w / 2; x += 9) oval(c, x, ground(x) + 1, 27, 4, '#4857802b')
   }
   for (const [i, frame] of cars.entries()) {
-    const { cx, w } = frame
+    const { cx } = frame
     // Keep engine vibration local to the body, away from the hitches and wheels.
     const cy = frame.cy + (i === 2 ? vibration : i === 1 ? vibration * 0.2 : 0)
     const angle = frame.angle + (i === 2 ? idle * 0.00024 * Math.sin(beat + 0.8) : 0)
@@ -123,28 +141,26 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
       }
     }
     c.restore()
-    for (const side of [-1, 1])
-      for (const axle of [-1, 1]) {
-        const x = cx + side * (w / 2 - 65) + axle * 22.5
-        c.save()
-        c.translate(x, ground(x) - 20)
-        c.rotate(d / 20.5)
-        c.drawImage(art.tyre, -23, -23, 46, 46)
-        c.restore()
-        for (let j = 0; rolling > 0 && j < 5; j++) {
-          const u = (j * 0.2 + d / 71) % 1,
-            px = x - 10 - u * 47
-          oval(
-            c,
-            px,
-            ground(px) - 2 - rolling * 4 * Math.sin(j * 51 + u * 3),
-            rolling * (2 + u * 6),
-            rolling * 2,
-            '#e9ecf270',
-          )
-        }
+    for (const x of axles[i]) {
+      c.save()
+      c.translate(x, ground(x) - 20)
+      c.rotate(d / 20.5)
+      c.drawImage(art.tyre, -23, -23, 46, 46)
+      c.restore()
+      for (let j = 0; rolling > 0 && j < 5; j++) {
+        const u = (j * 0.2 + d / 71) % 1,
+          px = x - 10 - u * 47
+        oval(
+          c,
+          px,
+          ground(px) - 2 - rolling * 4 * Math.sin(j * 51 + u * 3),
+          rolling * (2 + u * 6),
+          rolling * 2,
+          '#e9ecf270',
+        )
       }
+    }
   }
-  drawbar(c, rearHitch.bar)
-  drawbar(c, frontHitch.bar)
+  drawbar(c, pose.rearBar)
+  drawbar(c, pose.frontBar)
 }
