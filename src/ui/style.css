@@ -1,7 +1,7 @@
 @import './fonts.css';
 :root {
   font:
-    550 16px/1.1 'Pixelify Sans',
+    600 20px/1.1 Handjet,
     monospace;
   color: #fff7e6;
   background: #293d59;
@@ -99,7 +99,7 @@ header {
 }
 .brand {
   font-weight: 700;
-  font-size: clamp(28px, 2.55vw, 46px);
+  font-size: clamp(34px, 3.06vw, 56px);
   line-height: 1;
   letter-spacing: 0.02em;
   text-shadow:
@@ -109,8 +109,8 @@ header {
     0 -2px var(--ink);
 }
 .brand img {
-  width: 1.8em;
-  margin-right: 0.32em;
+  width: 1.5em;
+  margin-right: 0.27em;
 }
 .brand span {
   color: var(--gold);
@@ -120,10 +120,10 @@ header {
   padding: 2px 0 2px 22px;
   border-left: 2px solid #d5e6ff73;
   gap: 8px;
-  font-size: clamp(17px, 1.4vw, 24px);
+  font-size: clamp(22px, 1.8vw, 30px);
 }
 .region strong {
-  font-weight: 500;
+  font-weight: inherit;
 }
 .region .icon {
   width: 20px;
@@ -136,7 +136,8 @@ nav {
   margin-left: auto;
   gap: 10px;
 }
-button,
+:where(button:not(nav button)),
+nav button::before,
 .counter,
 footer,
 #journal,
@@ -152,9 +153,9 @@ footer,
 }
 button {
   color: inherit;
-  font:
-    600 18px/1 'Pixelify Sans',
-    monospace;
+  font: inherit;
+  font-size: 24px;
+  line-height: 1;
   padding: 0 14px 2px;
   min-height: 48px;
   min-width: 48px;
@@ -163,6 +164,39 @@ button {
   cursor: pointer;
   touch-action: manipulation;
   border-radius: 0;
+}
+nav button {
+  position: relative;
+  isolation: isolate;
+  border: none;
+  background: none;
+}
+nav button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+nav button::after {
+  content: attr(aria-label);
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  padding: 6px 10px;
+  background: var(--ink);
+  font-size: 18px;
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+}
+nav button:focus-visible::after {
+  visibility: visible;
+}
+@media (hover: hover) {
+  nav button:hover::after {
+    visibility: visible;
+    transition: visibility 0s 0.35s;
+  }
 }
 nav button,
 #close {
@@ -223,8 +257,8 @@ footer {
 }
 small {
   display: block;
-  font-size: clamp(14px, 1.08vw, 18px);
-  letter-spacing: 0.06em;
+  font-size: clamp(18px, 1.39vw, 23px);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--pale);
 }
@@ -238,7 +272,7 @@ small {
   font-weight: 600;
 }
 #site {
-  font-size: clamp(22px, 1.9vw, 34px);
+  font-size: clamp(28px, 2.36vw, 42px);
 }
 .details {
   gap: clamp(14px, 1.8vw, 40px);
@@ -252,7 +286,7 @@ small {
   filter: drop-shadow(0 2px var(--ink));
 }
 .stat b {
-  font-size: clamp(19px, 1.5vw, 28px);
+  font-size: clamp(24px, 1.94vw, 36px);
 }
 
 /* The landmarks and the repeating ruler share one scrolling coordinate system. */
@@ -347,11 +381,8 @@ small {
 .caption {
   position: absolute;
   top: 10px;
-  font-size: 19px;
+  font-size: 21px;
   line-height: 1;
-}
-#origin {
-  font-size: 16px;
 }
 #left {
   font-weight: 650;
@@ -388,13 +419,13 @@ small {
   position: relative;
   width: 52px;
   height: 56px;
-  font-size: 18px;
+  font-size: 20px;
   gap: 2px;
   padding-bottom: 5px;
   color: var(--gold);
 }
 #seconds {
-  font-size: 24px;
+  font-size: 30px;
 }
 #timer {
   position: absolute;
@@ -420,7 +451,7 @@ small {
   min-width: 184px;
 }
 #decision button span {
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 500;
 }
 #decision button[aria-pressed='true'] {
@@ -442,41 +473,43 @@ small {
 #paused button {
   min-height: 56px;
   padding-inline: 22px;
-  font-size: 22px;
+  font-size: 28px;
 }
 #journal {
   width: min(532px, 92vw);
   max-height: 90dvh;
   padding: 18px 24px;
   color: inherit;
-  font:
-    550 15px/1.45 'Manrope Variable',
-    sans-serif;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
   user-select: text;
 }
 .row {
   justify-content: space-between;
 }
 #journal h2 {
-  font:
-    650 28px/1.1 'Pixelify Sans',
-    monospace;
+  font-size: 34px;
+  font-weight: 650;
+  line-height: 1.1;
   margin: 0;
 }
 #journal p {
   margin: 8px 0;
   color: #e2edfa;
+  text-wrap: pretty;
 }
 #journal small {
-  font:
-    550 16px/1.1 'Pixelify Sans',
-    monospace;
+  font-size: 1em;
+  font-weight: 600;
   text-transform: none;
   color: var(--gold);
   letter-spacing: 0;
 }
 #history {
   list-style: none;
+  margin: 14px 0;
   padding: 10px 0;
   border-block: 2px solid #51637d;
 }
@@ -507,7 +540,7 @@ small {
     align-content: center;
     gap: 24px;
     text-align: center;
-    font-size: 22px;
+    font-size: 28px;
     background: #1c304a;
     z-index: 5;
     padding: 32px;
@@ -533,13 +566,13 @@ small {
     gap: 14px;
   }
   small {
-    font-size: 13px;
-  }
-  .stat b {
     font-size: 17px;
   }
+  .stat b {
+    font-size: 22px;
+  }
   #site {
-    font-size: 21px;
+    font-size: 27px;
   }
 }
 @container (max-width: 932px) {
@@ -554,14 +587,12 @@ small {
   .stat {
     gap: 4px;
   }
-  #site {
-    font-size: 18px;
-  }
+  #site,
   .stat b {
-    font-size: 16px;
+    font-size: 22px;
   }
   small {
-    font-size: 12px;
+    font-size: 16px;
   }
 }
 @container (max-width: 800px) {
@@ -571,26 +602,23 @@ small {
   .details {
     gap: 15px;
   }
-  #origin {
-    font-size: 13px;
-  }
 }
 @container (max-width: 640px) {
   .destination .icon {
     display: none;
   }
   small {
-    font-size: 11px;
+    font-size: 14px;
     letter-spacing: 0;
   }
   .details {
     gap: 10px;
   }
   #site {
-    font-size: 16px;
+    font-size: 20px;
   }
   .stat b {
-    font-size: 14px;
+    font-size: 18px;
   }
   #origin {
     max-width: 84px;
@@ -618,7 +646,7 @@ small {
     gap: 4px;
   }
   #site {
-    font-size: 14px;
+    font-size: 18px;
   }
 }
 @media (max-width: 980px) {
@@ -645,12 +673,12 @@ small {
     top: max(10px, env(safe-area-inset-top));
   }
   .region {
-    font-size: 16px;
+    font-size: 22px;
     padding-left: 12px;
     gap: 4px;
   }
   .brand {
-    font-size: 24px;
+    font-size: 29px;
   }
   nav {
     gap: 5px;
@@ -658,7 +686,7 @@ small {
   button {
     min-width: 44px;
     min-height: 44px;
-    font-size: 15px;
+    font-size: 20px;
     padding-inline: 8px;
   }
   nav .icon {
@@ -671,10 +699,9 @@ small {
   .track {
     --unit: 1.5px;
   }
-  .caption,
-  #origin {
-    font-size: 15px;
-    top: 9px;
+  .caption {
+    font-size: 18px;
+    top: 7px;
   }
   .scale {
     inset-inline: 22px;
@@ -690,7 +717,7 @@ small {
     width: 44px;
   }
   #seconds {
-    font-size: 20px;
+    font-size: 25px;
   }
   .actions,
   .devices {
@@ -700,15 +727,16 @@ small {
     min-width: 148px;
   }
   #decision button span {
-    font-size: 13px;
+    font-size: 16px;
   }
   #journal {
-    font-size: 13px;
+    font-size: 18px;
+    line-height: 1.2;
     padding: 10px 16px;
-    width: min(610px, 92vw);
+    width: min(680px, 92vw, 100vw - 2 * var(--side));
   }
   #journal h2 {
-    font-size: 22px;
+    font-size: 28px;
   }
   #history {
     columns: 2;
@@ -716,6 +744,7 @@ small {
     margin: 6px 0;
   }
   #history li {
+    padding-block: 2px;
     break-inside: avoid;
   }
 }
@@ -728,10 +757,8 @@ small {
     --unit: 1.35px;
     --rail: 50%;
   }
-  .caption,
-  #origin {
-    top: 8px;
-    font-size: 14px;
+  .caption {
+    top: 6px;
   }
   #ticks:before {
     height: 6px;
@@ -740,9 +767,8 @@ small {
   .stat b {
     margin-top: 2px;
   }
-
   .brand {
-    font-size: 22px;
+    font-size: 27px;
   }
 }
 @media (max-height: 700px), (min-aspect-ratio: 2/1) {
@@ -757,15 +783,15 @@ small {
   }
   #decision button {
     padding-inline: 4px;
-    font-size: 13px;
+    font-size: 17px;
   }
   .actions button {
     min-width: 124px;
   }
   #decision button span {
-    font-size: 12px;
+    font-size: 15px;
   }
   .brand {
-    font-size: 20px;
+    font-size: 25px;
   }
 }

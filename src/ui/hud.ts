@@ -58,9 +58,9 @@ export class Hud {
         <div class="brand"><img src="${import.meta.env.BASE_URL}mark.svg" alt="">NORTH<span>EXPD</span></div>
         <div class="region">${icon('marker')}<strong id="area"></strong></div>
         <nav>
-          <button id="book" aria-label="Бортжурнал" title="Бортжурнал">${icon('book')}</button>
-          <button id="pause" aria-label="Пауза" title="Пауза">${icon('pause')}</button>
-          <button id="full" aria-label="Во весь экран" title="Во весь экран">${icon('expand')}</button>
+          <button id="book" aria-label="Бортжурнал">${icon('book')}</button>
+          <button id="pause" aria-label="Пауза">${icon('pause')}</button>
+          <button id="full" aria-label="Во весь экран">${icon('expand')}</button>
         </nav>
       </header>
       <footer>
@@ -140,8 +140,7 @@ export class Hud {
       const active = !!document.fullscreenElement
       const btn = el('full')
       btn.innerHTML = icon(active ? 'shrink' : 'expand')
-      btn.title = active ? 'Выйти из полноэкранного режима' : 'Во весь экран'
-      btn.setAttribute('aria-label', btn.title)
+      btn.setAttribute('aria-label', active ? 'Выйти из полноэкранного режима' : 'Во весь экран')
     }
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
@@ -160,8 +159,7 @@ export class Hud {
       label('cargo', s.loaded ? 'Радиомаяк' : 'Свободна')
       label('count', String(s.installed))
       el('pause').innerHTML = icon(paused ? 'play' : 'pause')
-      el('pause').title = paused ? 'Продолжить' : 'Пауза'
-      el('pause').setAttribute('aria-label', el('pause').title)
+      el('pause').setAttribute('aria-label', paused ? 'Продолжить' : 'Пауза')
       el('paused').hidden = !paused
       el('decision').hidden = !decide || paused
       if (decide) {
