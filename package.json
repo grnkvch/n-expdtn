@@ -1,7 +1,7 @@
 {
   "name": "north-expd",
   "private": true,
-  "version": "0.2.5",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
-    "@fontsource/oswald": "5.3.1",
+    "@fontsource-variable/pixelify-sans": "5.3.1",
     "phaser": "3.90.0"
   },
   "devDependencies": {

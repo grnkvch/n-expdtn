@@ -52,9 +52,6 @@ export function motion(s: Expedition) {
 export function remaining(s: Expedition) {
   return lengthOf(s.current.profile) - s.position
 }
-export function progress(s: Expedition) {
-  return 1 - remaining(s) / (lengthOf(s.current.profile) - itinerary(s).start)
-}
 function record(s: Expedition, text: string) {
   s.log = [text, ...s.log.slice(0, 7)]
 }
