@@ -1,22 +1,43 @@
 import { box, halo, oval, path, type Ctx } from './paint'
 import { cruise } from '../core/motion'
 import { sections, type Sprites } from './vehicles'
-
 import { headlights, lamps } from './headlights'
 import { crane } from './operation'
 import { motion, type Expedition } from '../core/game'
+
+// Short pulses of condensation dissipate in the crosswind at idle.
+function exhaust(c: Ctx, time: number, idle: number) {
+  c.save()
+  c.translate(-117, -123)
+  for (let i = 0; i < 10; i++) {
+    const age = (time * 0.46 + i / 10) % 1
+    const drift = age * (3 * Math.sin(i * 5 + time * 3) - 78 * age)
+    const rise = -age * (51 + 4 * Math.cos(i * 17))
+    c.globalAlpha = idle * (1 - age) ** 2
+    halo(c, drift, rise, 6 + age * 29, '#fffbf6a8')
+  }
+  c.restore()
+}
 
 export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail: number, s: Expedition) {
   const { distance: d, time: t } = s
   const { speed, pitch } = motion(s)
   const spray = Math.min(1, speed / cruise)
+  const idle = Math.max(0, 1 - speed / 40) ** 2
+  // A low uneven engine beat, damped through the hitch. Never displace the
+  // ground contacts or the crane platform while its outriggers are deployed.
+  const beat = t * Math.PI * 4.6 + 0.22 * Math.sin(t * 3)
+  const vibration = idle * (0.72 * Math.sin(2 * beat) + 0.34 * Math.sin(beat))
   const cars = sections.map(({ x, w }, index) => {
     const cx = tail + x,
       half = w / 2 - 65,
       y0 = ground(cx - half),
       y1 = ground(cx + half)
     const lean = pitch * (index === 2 ? 0.018 : 0.008)
-    return { cx, cy: (y0 + y1) / 2 + Math.abs(lean) * 55, angle: Math.atan2(y1 - y0, 2 * half) + lean, w }
+    const shake = index === 2 ? vibration : index === 1 ? vibration * 0.2 : 0
+    const rock = index === 2 ? idle * 0.0024 * Math.sin(beat + 0.8) : 0
+    const cy = (y0 + y1) / 2 + Math.abs(lean) * 55 + shake
+    return { cx, cy, angle: Math.atan2(y1 - y0, 2 * half) + lean + rock, w }
   })
   for (const { cx, w } of cars) {
     for (let x = cx - w / 2; x <= cx + w / 2; x += 9) oval(c, x, ground(x) + 1, 27, 4, '#4857802b')
@@ -46,6 +67,7 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
     c.translate(cx, cy)
     c.rotate(angle)
     if (i === 2) {
+      if (idle > 0) exhaust(c, t, idle)
       halo(c, 35, -135, 25, '#ff9d34' + (Math.sin(t * 5) > 0 ? '72' : '22'))
     }
     c.drawImage(art.bodies[i], -220, -184, 440, 204)

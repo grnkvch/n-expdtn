@@ -49,6 +49,10 @@ function frame(c: Ctx, w: number) {
   }
 }
 function tractor(c: Ctx) {
+  // Exhaust stack behind the engine compartment.
+  box(c, -121, -122, 8, 29, steel, 1, ink, 2)
+  box(c, -119, -119, 2, 20, '#a0958a')
+  box(c, -123, -124, 12, 4, '#454453', 1, ink)
   for (const x of [-105, -71]) box(c, x, -112, 29, 26, steel, 4, ink, 2)
   box(c, -118, -105, 88, 16, '#9b9390', 3, ink, 2)
   box(c, -114, -107, 68, 4, '#f2e9d9', 2)
