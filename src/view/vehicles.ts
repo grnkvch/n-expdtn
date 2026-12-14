@@ -170,6 +170,9 @@ function platform(c: Ctx) {
   box(c, -96, -72, 42, 8, '#7b635a', 2, ink, 2)
   box(c, -22, -66, 40, 10, ink, 2)
   bolts(c, -19, -63, 5, 7)
+  // Tie-down eye for the stowed hook.
+  path(c, 'M3 -66V-73L6 -78H12L15 -73V-66', null, ink, 3)
+  box(c, 4, -71, 10, 4, steel)
   box(c, 127, -71, 14, 14, steel, 1, ink, 2)
   marker(c, 147, -47)
 }

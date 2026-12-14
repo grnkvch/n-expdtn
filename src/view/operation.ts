@@ -1,5 +1,7 @@
 import op from '../../content/operation.json' with { type: 'json' }
 import type { Expedition } from '../core/game'
+import { drawCrane } from './crane'
+import { cranePose } from './cranePose'
 import { box, halo, oval, path, type Ctx } from './paint'
 
 const ink = '#272938'
@@ -49,56 +51,19 @@ export function site(c: Ctx, source: boolean, complete: boolean, active: boolean
   c.restore()
 }
 
-// Columns: time, elbow x/y, tip x/y, hook y, support extension.
-// The return movement is the same authored clip in reverse.
-function pose(t: number) {
-  const i = Math.min(op.keys.length - 2, Math.floor(t))
-  const a = op.keys[i],
-    b = op.keys[i + 1]
-  const f = t - i,
-    k = f * f * (3 - 2 * f)
-  return a.map((v, j) => v + (b[j] - v) * k)
-}
-function arm(c: Ctx, x: number, y: number, u: number, v: number, width: number) {
-  const line = 'M' + x + ' ' + y + 'L' + u + ' ' + v
-  path(c, line, null, ink, width + 4)
-  path(c, line, null, '#bf5b28', width)
-  path(c, line, null, '#efa045', width * 0.55)
-}
 export function crane(c: Ctx, s: Expedition) {
   const active = s.phase === 'lift'
-  const time = active ? (s.loaded ? op.duration - s.elapsed : s.elapsed) : 0
-  const [, ex, ey, tx, ty, hy, foot] = pose(time)
+  const pose = cranePose(active ? s.elapsed : 0, s.loaded)
+  const { t, tx, hookY, foot } = pose
   for (const x of op.supportsX) {
     box(c, x - 4, -39, 8, 17 + foot * 20, '#b8b6b4', 1, ink, 2)
     box(c, x - 6, -45, 12, 20, '#b45a2b', 2, ink, 2)
     box(c, x - 10, -25 + foot * 20, 20, 5, '#343343', 1, ink, 2)
   }
+  drawCrane(c, pose)
   if (active) {
-    if (time < op.capture) beacon(c, op.padX, op.padY)
-    else if (time < op.release) beacon(c, tx, hy + op.cargoHeight)
+    if (t < op.capture) beacon(c, op.padX, op.padY)
+    else if (t < op.release) beacon(c, tx, hookY + op.cargoHeight)
     else beacon(c, op.slotX, op.slotY)
   } else if (s.loaded) beacon(c, op.slotX, op.slotY)
-  c.save()
-  c.lineCap = 'round'
-  path(c, 'M-80 -72Q-140 -99 ' + ex + ' ' + ey, null, ink, 4)
-  arm(c, -76, -78, ex, ey, 15)
-  arm(c, ex, ey, tx, ty, 10)
-  path(
-    c,
-    'M' + (ex * 0.32 + tx * 0.68) + ' ' + (ey * 0.32 + ty * 0.68) + 'L' + tx + ' ' + ty,
-    null,
-    '#525263',
-    12,
-  )
-  for (const [x, y] of [
-    [ex, ey],
-    [-76, -78],
-    [tx, ty],
-  ])
-    oval(c, x, y, 6, 6, '#716163', ink, 2)
-  box(c, tx - 1, ty, 2, hy - ty - 7, ink)
-  box(c, tx - 5, hy - 14, 10, 8, '#42404b', 2, ink)
-  path(c, 'M' + tx + ' ' + (hy - 6) + 'v4q7 5 0 7q-6 0 -5 -4', null, ink, 3)
-  c.restore()
 }
