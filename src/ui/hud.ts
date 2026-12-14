@@ -25,7 +25,6 @@ const paths = {
   flag: 'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',
   route:
     'M3 18a2.5 2.5 0 1 1 5 0 2.5 2.5 0 1 1-5 0M8 18h9a3 3 0 1 0 0-6H7a3 3 0 1 1 0-6h9M16 6a2.5 2.5 0 1 1 5 0 2.5 2.5 0 1 1-5 0',
-  clock: 'M12 5v7l4 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
   book: 'M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 18q0-2 2-2h13M8 7h7M8 10h5',
   close: 'M5 5l14 14M5 19 19 5',
 }
@@ -41,7 +40,9 @@ function label(id: string, value: string) {
 function status(s: Expedition) {
   switch (s.phase) {
     case 'choice':
-      return 'На подходе'
+      return 'На подходе · ' + Math.ceil(remaining(s) / 16) + ' м'
+    case 'fork':
+      return 'Путь от склада'
     case 'brake':
       return s.ride < itinerary(s).brake ? 'К площадке' : 'Торможение'
     case 'bypass':
@@ -75,6 +76,7 @@ export class Hud {
       <footer>
         <div class="destination"><small id="status"></small><strong id="site"></strong></div>
         <div class="track">
+          <section id="decision" aria-label="Решение экипажа" hidden></section>
           <div class="track-label"><span>До точки</span><b id="left"></b></div>
           <div class="line"><div id="fill"></div>${icon('flag')}</div>
         </div>
@@ -83,14 +85,13 @@ export class Hud {
           <div class="stat">${icon('beacon')}<div><small>Маяки</small><b id="count"></b></div></div>
         </div>
       </footer>
-      <section id="decision" hidden aria-live="polite"></section>
       <div id="paused" hidden><button class="primary" id="resume">${icon('play')} Продолжить</button></div>
       <dialog id="journal" aria-labelledby="log-title">
         <div class="row"><h2 id="log-title">Бортжурнал</h2><button id="close" aria-label="Закрыть">${icon('close')}</button></div>
         <p id="summary"></p>
         <p id="gear"></p>
         <ol id="history"></ol>
-        <p>Экипаж едет сам. Выбирайте маршрут и доставляйте радиомаяки на посты. Через 8 секунд экипаж выполнит выделенное действие.</p>
+        <p>Экипаж едет сам. Выбирайте маршрут и доставляйте радиомаяки на посты. Через 8 секунд экипаж выберет выделенное действие. Чтобы проехать без остановки, нажмите «Проехать мимо».</p>
         <small id="storage"></small>
       </dialog>
       <span id="warning" hidden>Сохранение недоступно</span>
@@ -167,7 +168,7 @@ export class Hud {
     }
     if (decide) {
       label('seconds', String(Math.ceil(windowSeconds - s.elapsed)))
-      el('timer').style.transform = 'scaleX(' + (1 - s.elapsed / windowSeconds) + ')'
+      el('timer').style.strokeDashoffset = String(s.elapsed / windowSeconds)
     }
     label('status', paused ? 'Пауза' : status(s))
     label('left', Math.ceil(remaining(s) / 16) + ' м')
@@ -178,27 +179,15 @@ export class Hud {
       id = decisionId(s),
       plan = s.phase === 'plan'
     const delivery = s.phase === 'choice'
-    let title = '',
-      detail = '',
-      gear = '',
+    let gear = '',
       buttons: string[] = []
     if (delivery) {
-      title = s.loaded ? 'Здесь нужен маяк' : 'Найден радиомаяк'
-      detail = s.loaded
-        ? 'Экипаж установит маяк и подключит пост к сети.'
-        : s.queued
-          ? 'Дальше по маршруту — «' + region(s.queued) + '».'
-          : 'Экипаж погрузит маяк для следующего поста.'
-      buttons = [s.loaded ? 'Установить' : 'Погрузить', 'Проехать мимо']
+      buttons = [s.loaded ? 'Установить маяк' : 'Погрузить маяк', 'Проехать мимо']
     } else {
-      title = plan ? 'Куда ехать дальше?' : 'Путь от склада'
-      detail = plan
-        ? 'Выберите прибор и путь к следующему складу.'
-        : 'Выбранный путь начнётся после остановки.'
       if (plan) {
         gear = `<div class="devices">
-          <button id="radio" aria-pressed="${s.gear === 'radio'}">Радио · точки</button>
-          <button id="radar" aria-pressed="${s.gear === 'radar'}">Радар · рельеф</button>
+          <button id="radio" aria-pressed="${s.gear === 'radio'}">Радио<span>Точки</span></button>
+          <button id="radar" aria-pressed="${s.gear === 'radar'}">Радар<span>Рельеф</span></button>
         </div>`
       }
       buttons = directions(s).map((profile) => {
@@ -210,18 +199,29 @@ export class Hud {
         return region(profile) + '<span>' + note + '</span>'
       })
     }
-    root.classList.toggle('routing', !delivery)
+    root.dataset.mode = s.phase
     root.innerHTML = `
-      <div class="row"><small>${s.phase === 'fork' ? 'Развилка' : s.current.name}</small><span class="counter">${icon('clock')}<b id="seconds"></b> с</span></div>
-      <h2>${title}</h2>
-      <p>${detail}</p>${gear}
-      <div class="actions"><button class="primary" id="yes">${buttons[0]}</button><button id="no">${buttons[1]}</button></div>
-      <div id="timer"></div>`
+      ${gear}
+      <div class="counter" aria-label="До решения экипажа">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="18"/>
+          <circle id="timer" cx="20" cy="20" r="18" pathLength="1"/>
+        </svg>
+        <b id="seconds"></b>
+      </div>
+      <div class="actions" aria-live="polite">
+        <button class="primary" id="yes">${buttons[0]}</button>
+        <button id="no">${buttons[1]}</button>
+      </div>`
     el('yes').onclick = () => this.session.submit(id, 0)
     el('no').onclick = () => this.session.submit(id, 1)
     if (plan) {
-      el('radio').onclick = () => this.session.submit(id, 'radio')
-      el('radar').onclick = () => this.session.submit(id, 'radar')
+      for (const device of ['radio', 'radar'] as const) {
+        el(device).onclick = () => {
+          this.session.submit(id, device)
+          if (decisionId(this.session.state) === id) el(device).focus({ preventScroll: true })
+        }
+      }
     }
   }
 }
