@@ -3,7 +3,35 @@ import { cruise } from '../core/motion'
 import { sections, type Sprites } from './vehicles'
 import { headlights, lamps } from './headlights'
 import { crane } from './operation'
+import { couple, drawbarSpec } from './coupling'
+
+const rearBar = drawbarSpec(sections[1], sections[0])
+const frontBar = drawbarSpec(sections[1], sections[2])
 import { motion, type Expedition } from '../core/game'
+
+function drawbar(c: Ctx, bar: ReturnType<typeof couple>['bar']) {
+  const { x, y, angle, length, side } = bar
+  const ink = '#202333'
+  c.save()
+  c.translate(x, y)
+  c.scale(side, 1)
+  c.rotate(angle)
+  // Box section with a lit upper flange and a clevis at either end.
+  box(c, 0, -6, length, 12, '#525461', 2, ink, 2)
+  box(c, 0, -5, length, 2, '#c2b9ae')
+  box(c, 0, 2, length, 2, '#363747')
+  for (const end of [0, length]) {
+    c.save()
+    c.translate(end, 0)
+    if (end) c.scale(-1, 1)
+    path(c, 'M-4 -8H6L10 -5V5L6 8H-4Z', '#676571', ink, 2)
+    box(c, 6, -5, 2.5, 10, '#df8b42')
+    oval(c, 0, 0, 4.5, 4.5, '#a8a2a0', ink, 1.8)
+    oval(c, 0, 0, 2, 2, '#434355')
+    c.restore()
+  }
+  c.restore()
+}
 
 // Sample the same fine snow ripples under each axle group, in world pixels.
 // The odometer stays continuous across route boundaries and camera resizes.
@@ -38,43 +66,29 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
   // ground contacts or the crane platform while its outriggers are deployed.
   const beat = t * Math.PI * 4.6 + 0.22 * Math.sin(t * 3)
   const vibration = idle * (0.072 * Math.sin(2 * beat) + 0.034 * Math.sin(beat))
-  const cars = sections.map(({ x, w }, index) => {
+  const [platform, habitat, tractor] = sections.map(({ x, w }, index) => {
     const cx = tail + x,
       half = w / 2 - 65,
       y0 = ground(cx - half),
       y1 = ground(cx + half)
     const lean = pitch * (index === 2 ? 0.018 : 0.008)
-    const shake = index === 2 ? vibration : index === 1 ? vibration * 0.2 : 0
-    const rock = index === 2 ? idle * 0.00024 * Math.sin(beat + 0.8) : 0
     const rear = rolling * ripple(d + x - half)
     const front = rolling * ripple(d + x + half)
-    const cy = (y0 + y1) / 2 + Math.abs(lean) * 55 + shake + (rear + front) / 2
+    const cy = (y0 + y1) / 2 + Math.abs(lean) * 55 + (rear + front) / 2
     const tilt = (0.4 * (front - rear)) / (2 * half)
-    return { cx, cy, angle: Math.atan2(y1 - y0, 2 * half) + lean + rock + tilt, w }
+    return { cx, cy, angle: Math.atan2(y1 - y0, 2 * half) + lean + tilt, w }
   })
+  const rearHitch = couple(habitat, platform, rearBar)
+  const frontHitch = couple(habitat, tractor, frontBar)
+  const cars = [rearHitch.frame, habitat, frontHitch.frame]
   for (const { cx, w } of cars) {
     for (let x = cx - w / 2; x <= cx + w / 2; x += 9) oval(c, x, ground(x) + 1, 27, 4, '#4857802b')
   }
-  for (let i = 1; i < cars.length; i++) {
-    const a = cars[i - 1],
-      b = cars[i]
-    const x = a.cx + a.w / 2 - 12,
-      y = b.cx - b.w / 2 + 12
-    const start = a.cy - 30 + (Math.sin(a.angle) * a.w) / 2,
-      end = b.cy - 30 - (Math.sin(b.angle) * b.w) / 2
-    const link = 'M' + x + ' ' + start + 'L' + y + ' ' + end
-    path(c, link, null, '#242435', 11)
-    path(c, link, null, '#746e72', 4)
-    path(
-      c,
-      'M' + x + ' ' + start + 'Q' + (x + y) / 2 + ' ' + (Math.max(start, end) + 24) + ' ' + y + ' ' + end,
-      null,
-      '#282536',
-      4,
-    )
-    oval(c, (x + y) / 2, (start + end) / 2, 6, 7, '#635c66', '#222234', 2)
-  }
-  for (const [i, { cx, cy, w, angle }] of cars.entries()) {
+  for (const [i, frame] of cars.entries()) {
+    const { cx, w } = frame
+    // Keep engine vibration local to the body, away from the hitches and wheels.
+    const cy = frame.cy + (i === 2 ? vibration : i === 1 ? vibration * 0.2 : 0)
+    const angle = frame.angle + (i === 2 ? idle * 0.00024 * Math.sin(beat + 0.8) : 0)
     c.save()
     if (i === 2) headlights(c, art.lights, ground, cx, cy, angle)
     c.translate(cx, cy)
@@ -131,4 +145,6 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
         }
       }
   }
+  drawbar(c, rearHitch.bar)
+  drawbar(c, frontHitch.bar)
 }
