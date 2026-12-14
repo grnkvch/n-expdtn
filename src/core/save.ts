@@ -1,9 +1,10 @@
 import { block, routes, type Block } from '../world/blocks.ts'
 import { lengthOf } from '../world/profile.ts'
 import { begin, inMotion, itinerary, limit, motion, type Expedition } from './game.ts'
+import { sample } from './motion.ts'
 
 export function encode(state: Expedition, paused: boolean) {
-  return JSON.stringify({ version: 2, state, paused })
+  return JSON.stringify({ version: 3, state, paused })
 }
 function validBlock(b: Block) {
   return (
@@ -16,7 +17,7 @@ function validBlock(b: Block) {
 
 // Upgrade the old three short routes once. Keep the real odometer, cargo,
 // pending command and crane time, and map travel into the longer journey.
-function migrate(s: Expedition) {
+function migrateV1(s: Expedition) {
   const line = itinerary(s)
   const oldEnd = { pass: 2480, coast: 2180, ridge: 2730 }[s.current.profile]
   const start = s.leg === 1 ? 0 : -900
@@ -40,6 +41,25 @@ function migrate(s: Expedition) {
     }
   }
   s.position = motion(s).x
+}
+
+// A 6 s launch reaches the old 8 s mark in 7 s. Rolling entries never changed.
+// Only the first few metres need an inverse lookup to preserve the saved position.
+function migrateV2(s: Expedition) {
+  const line = itinerary(s)
+  if (line.cues[0].v !== 0 || !Number.isFinite(s.ride) || s.ride <= 0) return
+  if (s.ride >= 8) {
+    s.ride -= 1
+    return
+  }
+  let low = 0,
+    high = 7
+  for (let i = 0; i < 32; i++) {
+    const mid = (low + high) / 2
+    if (sample(line, mid).x < s.position) low = mid
+    else high = mid
+  }
+  s.ride = (low + high) / 2
 }
 
 function valid(s: Expedition, version: number) {
@@ -69,7 +89,8 @@ function valid(s: Expedition, version: number) {
   if (!Array.isArray(s.log) || s.log.length > 8 || s.log.some((t) => typeof t !== 'string' || t.length > 150))
     return false
   if (!Number.isFinite(s.position)) return false
-  if (version === 1) migrate(s)
+  if (version === 1) migrateV1(s)
+  if (version === 2) migrateV2(s)
   const line = itinerary(s)
   const end = lengthOf(s.current.profile)
   if (
@@ -92,7 +113,7 @@ export function restore(raw: string | null) {
     try {
       const data = JSON.parse(raw)
       if (
-        [1, 2].includes(data?.version) &&
+        [1, 2, 3].includes(data?.version) &&
         typeof data.paused === 'boolean' &&
         valid(data.state, data.version)
       ) {

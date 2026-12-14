@@ -37,6 +37,7 @@ test('crew waits exactly eight seconds, then only one lift runs', () => {
   choose(s, id, 1)
   assert.equal(s.phase, 'brake')
   assert.equal(remaining(s), 384)
+  assert.equal(limit(s), 8)
   end(s)
   assert.equal(s.phase, 'lift')
   assert.equal(remaining(s), 0)
@@ -144,7 +145,7 @@ test('all authored profiles have flat ends', () => {
 test('bad or unknown save falls back to a new expedition', () => {
   const s = begin(0)
   s.elapsed = -10
-  for (const raw of ['{', '{}', encode(s, false), '{"version":3}']) {
+  for (const raw of ['{', '{}', encode(s, false), '{"version":4}']) {
     assert.equal(restore(raw).state.elapsed, 0)
   }
 })
@@ -155,7 +156,9 @@ test('smooth launch, sustained climb, checked descent, moving approach and braki
     advance(s, t - s.time)
     return motion(s).speed
   }
-  assert.deepEqual([0, 4, 8].map(at), [0, 48, 96])
+  assert.deepEqual([0, 3, 6].map(at), [0, 48, 96])
+  assert.equal(s.distance, 288)
+  assert.equal(at(7), 96)
   assert.ok(at(21) < 75 && at(31) < 70)
   assert.ok(at(46) > 100 && at(52) < 90 && at(58) > 100)
   stop(s, 'choice')
@@ -173,8 +176,10 @@ test('smooth launch, sustained climb, checked descent, moving approach and braki
   assert.equal(motion(copy).speed, 0)
   stop(copy, 'travel')
   assert.equal(motion(copy).speed, 0)
-  advance(copy, 4)
+  advance(copy, 3)
   assert.equal(motion(copy).speed, 48)
+  advance(copy, 3)
+  assert.equal(motion(copy).speed, 96)
 })
 
 test('all authored runs leave eight moving seconds and a flat crane pad', () => {
@@ -187,6 +192,7 @@ test('all authored runs leave eight moving seconds and a flat crane pad', () => 
     end(s)
     assert.equal(motion(s).speed, 96)
     assert.equal(remaining(s), 384)
+    assert.equal(limit(s), 8)
     assert.equal(elevation(profile, s.position), 0)
     end(s)
     assert.equal(motion(s).speed, 0)
@@ -208,4 +214,25 @@ test('v1 migration preserves clock, remaining decision, cargo transfer and odome
   assert.equal(remaining(crane), 0)
   end(crane)
   assert.equal(crane.loaded, true)
+})
+
+test('v2 keeps position during launch, braking and a rolling entry', () => {
+  function load(state) {
+    const saved = restore(JSON.stringify({ version: 2, state, paused: true }))
+    assert.equal(saved.paused, true)
+    assert.deepEqual({ ...saved.state, ride: state.ride }, state)
+    return saved.state
+  }
+  // An old launch had covered 72 px after four seconds.
+  const launch = load({ ...begin(1), time: 4, ride: 4, elapsed: 4, distance: 72, position: -312 })
+  assert.ok(Math.abs(motion(launch).x - launch.position) < 1e-6)
+  const s = begin(1)
+  stop(s, 'brake')
+  advance(s, 4)
+  assert.equal(motion(load({ ...s, ride: s.ride + 1 })).speed, 48)
+  stop(s, 'choice')
+  pick(s, 1)
+  end(s)
+  advance(s, 4)
+  assert.equal(load(s).ride, 4)
 })

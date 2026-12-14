@@ -4,30 +4,35 @@ import { lengthOf, type Profile } from '../world/profile.ts'
 export const windowSeconds = 8
 export const cruise = 96
 export const approach = 1344
-export const launchDistance = 384
+const firstApproach = 384
+const launchSeconds = 6
+const brakeSeconds = 8
+// The mean speed over either smoothstep ramp is half the cruise speed.
+const launchDistance = (cruise * launchSeconds) / 2
+const brakeDistance = (cruise * brakeSeconds) / 2
 export type Entry = 'first' | 'rolling' | 'start'
 
 // Authored [tail position, speed] cues. Integrating a smoothstep between
 // successive speeds gives the exact same position at any frame rate.
 function compile(profile: Profile, entry: Entry) {
   const end = lengthOf(profile)
-  const start = entry === 'first' ? -launchDistance : -approach
+  const start = entry === 'first' ? -firstApproach : -approach
   const cues = [{ x: start, v: entry === 'rolling' ? cruise : 0, time: 0 }]
   function add(x: number, v: number) {
     const prev = cues.at(-1)!
     const seconds = (2 * (x - prev.x)) / (prev.v + v)
     cues.push({ x, v, time: prev.time + seconds })
   }
-  if (entry === 'start') add(start + launchDistance, cruise)
+  if (entry !== 'rolling') add(start + launchDistance, cruise)
   add(0, cruise)
   for (const [x, v] of profiles[profile].pace) add(x, v)
-  add(end - launchDistance - cruise * windowSeconds, cruise)
+  add(end - brakeDistance - cruise * windowSeconds, cruise)
   const choice = cues.at(-1)!.time
   const brake = choice + windowSeconds
-  add(end - launchDistance, cruise)
+  add(end - brakeDistance, cruise)
   add(end, 0)
   const stop = cues.at(-1)!.time
-  const pass = brake + launchDistance / cruise
+  const pass = brake + brakeDistance / cruise
   return { start, choice, fork: Math.floor(choice / 2), brake, pass, stop, end, cues }
 }
 
@@ -40,7 +45,7 @@ export function timeline(profile: Profile, entry: Entry) {
 
 export function sample(line: ReturnType<typeof timeline>, time: number, bypass = false) {
   if (bypass && time >= line.brake) {
-    return { x: line.end - launchDistance + cruise * (time - line.brake), speed: cruise, pitch: 0 }
+    return { x: line.end - brakeDistance + cruise * (time - line.brake), speed: cruise, pitch: 0 }
   }
   for (let i = 1; i < line.cues.length; i++) {
     const a = line.cues[i - 1],
