@@ -21,7 +21,7 @@ function exhaust(c: Ctx, time: number, idle: number) {
 
 export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail: number, s: Expedition) {
   const { distance: d, time: t } = s
-  const { speed, pitch } = motion(s)
+  const { speed, pitch, braking } = motion(s)
   const spray = Math.min(1, speed / cruise)
   const idle = Math.max(0, 1 - speed / 40) ** 2
   // A low uneven engine beat, damped through the hitch. Never displace the
@@ -72,15 +72,16 @@ export function train(c: Ctx, art: Sprites, ground: (x: number) => number, tail:
     }
     c.drawImage(art.bodies[i], -220, -184, 440, 204)
     if (i === 2) lamps(c)
-    if (i === 0) {
-      crane(c, s)
-      if (pitch > 0) {
-        c.save()
-        c.globalAlpha = Math.min(1, pitch * 3)
-        halo(c, -153, -47, 23, '#ff4515d9')
-        box(c, -155, -51, 6, 9, '#ffb386', 2)
-        c.restore()
-      }
+    if (i === 0) crane(c, s)
+    if (braking > 0) {
+      const { x, y } = sections[i].rear
+      c.save()
+      c.globalAlpha = braking
+      halo(c, x, y, 23, '#ff3217e0')
+      halo(c, x, y, 12, '#ff4614fa')
+      box(c, x - 3, y - 5, 6, 10, '#ff7445', 2)
+      box(c, x - 2, y - 4, 4, 7, '#ffdbc1', 1)
+      c.restore()
     }
     if (i === 1) {
       if (s.gear === 'radio') {

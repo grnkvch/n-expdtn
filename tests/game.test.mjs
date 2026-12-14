@@ -236,3 +236,25 @@ test('v2 keeps position during launch, braking and a rolling entry', () => {
   advance(s, 4)
   assert.equal(load(s).ride, 4)
 })
+
+test('brake lights distinguish a climb from a braked descent and an accepted stop from a bypass', () => {
+  const s = begin(1)
+  advance(s, 15)
+  assert.ok(motion(s).speed < 96)
+  assert.equal(motion(s).braking, 0)
+  advance(s, 33)
+  assert.equal(motion(s).braking, 1)
+  stop(s, 'choice')
+  const bypass = structuredClone(s)
+  pick(s, 0)
+  pick(bypass, 1)
+  for (const ride of [s, bypass]) {
+    advance(ride, 6)
+    assert.equal(motion(ride).braking, 0)
+    advance(ride, 4)
+  }
+  assert.equal(motion(bypass).braking, 0)
+  assert.equal(motion(s).braking, 1)
+  end(s)
+  assert.equal(motion(s).braking, 0)
+})

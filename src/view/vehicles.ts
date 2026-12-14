@@ -160,8 +160,6 @@ function platform(c: Ctx) {
   box(c, -22, -66, 40, 10, ink, 2)
   bolts(c, -19, -63, 5, 7)
   box(c, 127, -71, 14, 14, steel, 1, ink, 2)
-  box(c, -154, -50, 6, 7, '#ff6c38', 1)
-  halo(c, -151, -46, 16, '#ff60274a')
 }
 function tyre(c: Ctx) {
   oval(c, 0, 0, 20, 20, '#1a1c29')
@@ -180,14 +178,14 @@ function tyre(c: Ctx) {
   box(c, -1, -17, 2, 4, '#77717a')
 }
 export const sections = [
-  { x: 0, w: 300, paint: platform },
-  { x: 361, w: 366, paint: habitat },
-  { x: 716, w: 284, paint: tractor },
+  { x: 0, w: 300, paint: platform, rear: { x: -151, y: -47 } },
+  { x: 361, w: 366, paint: habitat, rear: { x: -180, y: -57 } },
+  { x: 716, w: 284, paint: tractor, rear: { x: -142, y: -68 } },
 ]
 export function sprites() {
   return {
     lights: lighting(),
-    bodies: sections.map(({ paint, w }) =>
+    bodies: sections.map(({ paint, w, rear }) =>
       layer(
         440,
         204,
@@ -195,6 +193,9 @@ export function sprites() {
           c.translate(220, 184)
           frame(c, w)
           paint(c)
+          box(c, rear.x - 4, rear.y - 6, 8, 12, ink, 2)
+          box(c, rear.x - 3, rear.y - 5, 6, 10, '#ac3028', 1)
+          box(c, rear.x - 2, rear.y - 4, 4, 5, '#ff7042', 1)
         },
         2,
       ),
