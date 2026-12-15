@@ -3,6 +3,7 @@ import { block, routes, type Block } from '../world/blocks.ts'
 import { lengthOf } from '../world/profile.ts'
 import { begin, inMotion, itinerary, limit, motion, type Expedition } from './game.ts'
 import { sample } from './motion.ts'
+import { smoothTravel } from './curves.ts'
 
 export function encode(state: Expedition, paused: boolean) {
   return JSON.stringify({ version: 4, state, paused })
@@ -53,14 +54,33 @@ function migrateV2(s: Expedition) {
     s.ride -= 1
     return
   }
-  let low = 0,
-    high = 7
-  for (let i = 0; i < 32; i++) {
+  s.ride = rideAtPosition(s, 0, 7)
+}
+
+function rideAtPosition(s: Expedition, low: number, high: number) {
+  const line = itinerary(s)
+  for (let i = 0; i < 40; i++) {
     const mid = (low + high) / 2
     if (sample(line, mid).x < s.position) low = mid
     else high = mid
   }
-  s.ride = (low + high) / 2
+  return (low + high) / 2
+}
+
+// v2–v4 also exist with an eight-second Smoothstep stop. Cruise, bypass
+// and the decision timer did not change. Only remap a matching old stop,
+// keeping the saved position, odometer and operation clock exactly as is.
+function migrateStop(s: Expedition) {
+  const line = itinerary(s)
+  const oldBrake = line.pass - 4
+  if (!inMotion(s)) {
+    if (s.ride === line.pass + 4) s.ride = line.stop
+    return
+  }
+  if (s.phase !== 'brake' || s.ride <= oldBrake || s.ride > line.pass + 4) return
+  if (s.ride <= line.stop && Math.abs(sample(line, s.ride).x - s.position) < 1e-9) return
+  const oldX = line.end - 384 + smoothTravel(96, 0, 8, s.ride - oldBrake).distance
+  if (Math.abs(oldX - s.position) <= 1e-6) s.ride = rideAtPosition(s, oldBrake, line.stop)
 }
 
 function valid(s: Expedition, version: number) {
@@ -92,6 +112,7 @@ function valid(s: Expedition, version: number) {
   if (!Number.isFinite(s.position)) return false
   if (version === 1) migrateV1(s)
   if (version === 2) migrateV2(s)
+  if (version >= 2 && Number.isFinite(s.ride)) migrateStop(s)
   // Older saves count from the first crane frame, with 1.5 s left to depart after loading.
   if (version < 4) {
     if (s.phase === 'lift') s.elapsed += operation.prepare
@@ -109,7 +130,7 @@ function valid(s: Expedition, version: number) {
     Math.abs(s.position - motion(s).x) > 1e-6 ||
     s.position < line.start ||
     s.position > end ||
-    (!inMotion(s) && s.position !== end) ||
+    (!inMotion(s) && (s.position !== end || s.ride !== line.stop)) ||
     limit(s) < 0
   )
     return false

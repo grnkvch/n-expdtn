@@ -1,5 +1,5 @@
 // Three 48×44 portraits at the same scale. Stepped contours keep the
-// embroidery, hat bands and goggles sharp even on the compact journal page.
+// embroidery, hat bands and fur hood sharp even on the compact journal page.
 const faces = {
   driver: `
     <path d="M12 12h24v15h-3v5h-5v3h-9v-3h-4v-5h-3z" fill="#794039"/>
@@ -16,20 +16,18 @@ const faces = {
     <path d="M11 28h5v3h3v3h3v3h-4v-3h-4v-2h-3zm20 1h5v3h-3v2h-3v3h-4v-4h3v-2h2z"/>
   `,
   engineer: `
-    <path fill="#f2bc68" d="M8 32v-9h3v-8h24v5h4v12h-2v3H12v-3z"/>
-    <path fill="#fff1ba" d="M9 29v-7h4v4h2v4h-4v-1zm26-7h3v6h-3z"/>
-    <path d="M13 12h22v14h-2v4h-4v3H18v-3h-3v-4h-2z"/>
-    <path fill="#ab5940" d="M15 16h18v6h-2v6h-4v2h-6v-2h-4v-5h-2z"/>
-    <path fill="#de8655" d="M15 16h14v8h-2v3h-8v-2h-2v-3h-2z"/>
-    <path d="M10 15V9h2V7h3V5h5V3h8v2h5v2h2v3h2v5h2v3H8v-3z"/>
-    <path fill="#ffa922" d="M12 15v-5h2V8h4V7h4V5h5v2h5v2h2v6z"/>
-    <path fill="#ffeb83" d="M13 11h2V9h3V7h3v3h-3v3h-5zm-3 4h24v2H10z"/>
-    <path d="M13 18h20v6h-2v2h-6v-2h-4v2h-6v-2h-2zM11 17h4v10h-4zm22 1h4v9h-4z"/>
-    <path fill="#3b7796" d="M15 19h7v4h-2v1h-4v-1h-1zm10 0h6v4h-1v1h-4v-1h-1z"/>
-    <path fill="#b9f1fb" d="M15 19h5v1h-2v2h-3zm10 0h4v1h-2v2h-2z"/>
-    <path fill="#ffe895" d="M10 19h2v6h-2zm24 1h2v5h-2z"/>
-    <path d="M14 28h5v2h9v-2h6v5h-3v2H17v-2h-3zm6-2h5v1h-5z"/>
-    <path fill="#404359" d="M17 31h14v2H17z"/>
+    <path d="M8 29V13h2V8h4V5h5V3h10v2h5v3h4v6h2v15h-3v5h-7v2H17v-2h-6v-5z"/>
+    <path fill="#c5832e" d="M10 27V14h2V9h4V7h5V5h7v2h5v3h3v5h2v13h-3v4H14v-5z"/>
+    <path fill="#f1d49b" d="M11 25v-9h2v-6h5V7h11v2h5v5h3v12h-3v5h-5v3H18v-3h-4v-6z"/>
+    <path fill="#fff0c8" d="M13 13v-3h5V8h4v3h-4v3h-3v5h-3v-6zm16-3h4v5h-2v-3h-2zm5 11h3v5h-3zm-19 5h3v4h-3z"/>
+    <path fill="#b79768" d="M11 20h3v6h3v5h-3v-4h-3zm17 10h5v2h-5z"/>
+    <path d="M17 14h13v3h3v9h-3v4h-4v2h-6v-3h-3v-4h-2v-8h2z"/>
+    <path fill="#d7895d" d="M18 15h11v3h2v7h-3v4h-7v-2h-3v-4h-1v-5h1z"/>
+    <path fill="#f7b984" d="M20 16h8v3h2v4h-3v4h-6v-3h-2v-5h1z"/>
+    <path fill="#66433c" d="M16 20v-6h3v-2h9v2h2v3h-4v-2h-5v3h-3v2z"/>
+    <path d="M18 19h4v1h-4zm8 0h4v1h-4zm-6 2h2v2h-2zm7 0h2v2h-2z"/>
+    <path fill="#ac6046" d="M24 22h2v3h-2zm-2 5h5v1h-5z"/>
+    <path fill="#b36b43" d="M17 32h14v3H17z"/>
   `,
   navigator: `
     <path d="M11 13h23v5h2v11h-3v5h-5v2H15v-5h-4z"/>

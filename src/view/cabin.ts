@@ -57,10 +57,11 @@ function passenger(c: Ctx, blue: boolean, x: number, face: number, t: number, re
     box(c, -5, -4, 4, 8, '#433644', 1)
     box(c, 3, -4, 3, 2, shadow)
   } else {
-    box(c, -6, -9, 11, 8, '#6b4440', 3)
-    box(c, -6, -7, 12, 3, '#f1aa38')
-    box(c, 0, -6, 6, 3, '#433444', 1)
-    box(c, -5, -3, 3, 5, '#4e3738', 1)
+    path(c, 'M-8 2V-6L-5 -11H2L7 -7V1L3 6H-4Z', '#c28a43', shadow, 1)
+    path(c, 'M-6 -6H-4V-9H2V-7H5V-3H4V2H1V4H-3V1H-6Z', '#e4c28e')
+    path(c, 'M-2 -6H2L4 -3V-1L6 0H3V3H0L-3 1V-3Z', '#d28c5e')
+    box(c, 2, -3, 1.5, 1.5, shadow)
+    box(c, 1, 1, 2, 1, '#854d38')
   }
   path(c, 'M-6 7L0 11L9 6', null, shadow, 3)
   if (blue && reading > 0.1) {
@@ -101,52 +102,79 @@ export function cabin(c: Ctx, s: Expedition, crew: CrewPose) {
   c.restore()
 }
 
-export function hatch(c: Ctx, crew: CrewPose) {
-  const open = crew.door
+export function doorway(c: Ctx, open: number) {
   c.save()
   c.translate(hatchX, 0)
   box(c, -18, -104, 36, 66, ink, 3)
+  box(c, -15, -101, 30, 61, gradient(c, -101, 61, '#ffbb57', '#824b39', '#322f3b'))
   if (open > 0) {
-    box(c, -15, -101, 30, 61, gradient(c, -101, 61, '#ffbb57', '#824b39', '#322f3b'))
     box(c, -12, -98, 2, 53, '#ffdb8d')
     for (let i = 0; i < 3; i++) box(c, -10, -49 + i * 3, 21, 1, '#b67e55')
     c.globalAlpha = open
     halo(c, 0, -56, 30, '#ff9e332f')
     oval(c, -12, 1, 39, 4.5, '#f9b55545')
-    c.globalAlpha = 1
   }
-  // Exterior sliding panel rides on a pair of steel rails.
-  box(c, -18, -106, 69, 2, '#645f65', 1)
-  c.translate(32 * open, 0)
-  box(c, -16, -102, 32, 62, gradient(c, -102, 62, '#f8f0db', '#ada6a4'), 1, ink, 1.4)
-  box(c, -15, -63, 30, 19, '#cb632e')
-  box(c, -10, -94, 20, 20, '#51404a', 3, ink)
-  box(c, -7, -92, 15, 15, gradient(c, -92, 15, '#a9623b', '#ffc466'), 2)
-  box(c, -12, -71, 8, 2.6, ink, 1)
-  box(c, -12, -48, 24, 2, '#f7ac50')
   c.restore()
 }
 
-export function ladder(c: Ctx, amount: number) {
-  if (amount <= 0) return
+export function hatch(c: Ctx, crew: CrewPose) {
+  // A fixed right-hand hinge. The authored swing projects a rigid door leaf
+  // towards the viewer; its hinge edge stays attached to the jamb throughout.
+  const width = Math.cos(crew.doorAngle)
+  const depth = Math.sin(crew.doorAngle)
+  c.save()
+  c.translate(hatchX, 0)
+  c.save()
+  c.translate(16, -102)
+  c.transform(width, -0.18 * depth, 0, 1, 0, 0)
+  // Leave the pane clear so the face approaching the latch is visible.
+  c.save()
+  c.beginPath()
+  c.rect(-34, -2, 36, 66)
+  c.roundRect(-24, 10, 16, 16, 2)
+  c.clip('evenodd')
+  box(c, -32, 0, 32, 62, gradient(c, 0, 62, '#f8f0db', width < 0 ? '#b5a58b' : '#ada6a4'), 1, ink, 1.4)
+  c.restore()
+  box(c, -31, 39, 30, 19, '#cb632e')
+  box(c, -25, 9, 18, 18, '#ffbd5c42', 3, ink, 2.5)
+  path(c, 'M-23 11H-20L-15 25H-18Z', '#fff4bd45')
+  box(c, -28, 54, 24, 2, '#f7ac50')
+  box(c, -32, 1, 2, 60, '#8a7b71')
+  c.translate(-25, 33)
+  c.rotate(0.16 * crew.handle)
+  box(c, -2, -2, 4, 4, '#59535a', 1, ink)
+  box(c, -1, -1.5, 13, 3, ink, 1)
+  box(c, 0, -1, 11, 1, '#eab467')
+  c.restore()
+  if (depth > 0) {
+    const edge = 16 - 32 * width
+    box(c, edge - 1.5 * depth, -102 + 5.76 * depth, 3 * depth, 62, ink)
+    box(c, edge - depth, -100 + 5.76 * depth, 1.5 * depth, 58, '#ac9683')
+  }
+  for (const y of [-96, -53]) {
+    box(c, 13, y, 7, 5, '#625a61', 1, ink, 1)
+    box(c, 16, y - 1, 2, 7, '#ded4be')
+  }
+  c.restore()
+}
+
+export function ladder(c: Ctx) {
   c.save()
   c.translate(hatchX, -39)
-  c.save()
-  c.scale(amount, amount)
-  path(c, 'M-12 -19V-10L-31 31V43', null, ink, 3.8)
-  path(c, 'M-12 -19V-10L-31 31V43', null, '#f3a332', 2.2)
-  c.restore()
+  // Fixed boarding steps stop above the snow. The fourth descent lands on
+  // the ground; the first three land on the same treads as before.
+  path(c, 'M-12 -19V-10L-27 23V32', null, ink, 3.8)
+  path(c, 'M-12 -19V-10L-27 23V32', null, '#f3a332', 2.2)
   for (const x of [-10, 10]) {
     c.save()
     c.translate(x, 0)
-    c.scale(amount, amount)
-    path(c, 'M0 -7V0L-20 44', null, ink, 4)
-    path(c, 'M0 -7V0L-20 44', null, '#b1aa9b', 2)
+    path(c, 'M0 -7V0L-15 33', null, ink, 4)
+    path(c, 'M0 -7V0L-15 33', null, '#b1aa9b', 2)
     c.restore()
   }
-  for (let i = 0; i <= 4; i++) {
-    box(c, -12 - i * 5 * amount, 11 * i * amount, 24, 3, '#5e5e6a', 1, ink, 1.4)
-    box(c, -11 - i * 5 * amount, 11 * i * amount, 22, 1.5, i === 4 ? '#f59633' : '#dcd0ac')
+  for (let i = 0; i <= 3; i++) {
+    box(c, -12 - i * 5, 11 * i, 24, 3, '#5e5e6a', 1, ink, 1.4)
+    box(c, -11 - i * 5, 11 * i, 22, 1.5, i === 3 ? '#f59633' : '#dcd0ac')
   }
   c.restore()
 }

@@ -1,16 +1,17 @@
 import { box, halo, oval, path, type Ctx } from './paint'
+import { itinerary, motion, type Expedition } from '../core/game'
 import { cruise } from '../core/motion'
+import { gameStop, type Calibration } from '../core/braking'
 import { sections, type Sprites } from './vehicles'
 import { headlights, lamps } from './headlights'
-import { cabin, driver, hatch } from './cabin'
+import { cabin, doorway, driver, hatch, ladder } from './cabin'
 import { crewPose } from './crewPose'
-import { onSnow } from './crew'
+import { drawCrew } from './crew'
 import { crane } from './operation'
 import { couple, drawbarSpec } from './coupling'
 
 const rearBar = drawbarSpec(sections[1], sections[0])
 const frontBar = drawbarSpec(sections[1], sections[2])
-import { motion, type Expedition } from '../core/game'
 
 function drawbar(c: Ctx, bar: ReturnType<typeof couple>['bar']) {
   const { x, y, angle, length, side } = bar
@@ -60,33 +61,73 @@ function exhaust(c: Ctx, time: number, idle: number) {
   c.restore()
 }
 
-export function trainPose(ground: (x: number) => number, tail: number, s: Expedition) {
+export function trainPose(
+  ground: (x: number) => number,
+  tail: number,
+  s: Expedition,
+) {
+  const movement = motion(s)
+  const onPad = s.phase === 'lift' || (s.phase === 'brake' && s.ride >= itinerary(s).brake)
+  return layoutTrain(ground, tail, s, gameStop, movement, () => movement.pitch, onPad)
+}
+
+// Draw a given motion and body pose without advancing the expedition.
+export function layoutTrain(
+  ground: (x: number) => number,
+  tail: number,
+  s: Expedition,
+  tuning: Pick<Calibration, 'engineVibration' | 'roadVibration' | 'heave'>,
+  { speed, braking, vibration = 1 }: Pick<ReturnType<typeof motion>, 'speed' | 'braking'> & { vibration?: number },
+  pitch: (index: number) => number,
+  fixedAxles = false,
+) {
   const d = s.distance
-  const { speed, pitch, braking } = motion(s)
+  const stopping = s.phase === 'brake' || s.phase === 'lift'
   const rolling = Math.min(1, speed / cruise)
   const idle = Math.max(0, 1 - speed / 40) ** 2
+  const shake = tuning.engineVibration ? idle * vibration : 0
+  const roughness = tuning.roadVibration ? rolling * vibration : 0
   const [platform, habitat, tractor] = sections.map(({ x, w }, index) => {
     const cx = tail + x,
       half = w / 2 - 65,
       y0 = ground(cx - half),
       y1 = ground(cx + half)
-    const lean = pitch * (index === 2 ? 0.018 : 0.008)
-    const rear = rolling * ripple(d + x - half)
-    const front = rolling * ripple(d + x + half)
-    const cy = (y0 + y1) / 2 + Math.abs(lean) * 55 + (rear + front) / 2
+    const nod = pitch(index)
+    const lean = nod * (index === 2 ? 0.018 : 0.008)
+    const rear = roughness * ripple(d + x - half)
+    const front = roughness * ripple(d + x + half)
+    // Let the body rise with the rebound. Tyres stay on the road profile.
+    const heave = stopping ? lean * tuning.heave : Math.abs(lean)
+    const cy = (y0 + y1) / 2 + heave * 55 + (rear + front) / 2
     const tilt = (0.4 * (front - rear)) / (2 * half)
     return { cx, cy, angle: Math.atan2(y1 - y0, 2 * half) + lean + tilt, w }
   })
   const rearHitch = couple(habitat, platform, rearBar)
   const frontHitch = couple(habitat, tractor, frontBar)
   const cars = [rearHitch.frame, habitat, frontHitch.frame]
-  // The wheel centres and the end of the tread share the same final pose.
-  const axles = cars.map(({ cx, w }) => {
+  // On the flat approach, fade out hitch travel at the axles with speed.
+  // Once stopped, only the bodies rebound. The tyres and track stay put.
+  const axles = cars.map(({ cx, w }, i) => {
     const half = w / 2 - 65
-    return [cx - half - 22.5, cx - half + 22.5, cx + half - 22.5, cx + half + 22.5]
+    const centre = tail + sections[i].x
+    const x = fixedAxles ? centre : stopping ? cx + (centre - cx) * (1 - rolling) : cx
+    return [x - half - 22.5, x - half + 22.5, x + half - 22.5, x + half + 22.5]
   })
   const trackEnd = axles[2][3]
-  return { cars, axles, trackEnd, rearBar: rearHitch.bar, frontBar: frontHitch.bar, rolling, idle, braking }
+  return { cars, axles, trackEnd, rearBar: rearHitch.bar, frontBar: frontHitch.bar, rolling, idle, shake, braking }
+}
+
+// Engine vibration belongs to the bodies, never the wheel contacts or hitches.
+export function bodyPose(pose: ReturnType<typeof trainPose>, i: number, time: number) {
+  const { cx, cy, angle } = pose.cars[i]
+  if (!pose.shake || i === 0) return { cx, cy, angle }
+  const beat = time * Math.PI * 4.6 + 0.22 * Math.sin(time * 3)
+  const vibration = pose.shake * (0.072 * Math.sin(2 * beat) + 0.034 * Math.sin(beat))
+  return {
+    cx,
+    cy: cy + (i === 2 ? vibration : vibration * 0.2),
+    angle: angle + (i === 2 ? pose.shake * 0.00024 * Math.sin(beat + 0.8) : 0),
+  }
 }
 
 export function train(
@@ -99,18 +140,11 @@ export function train(
   const { distance: d, time: t } = s
   const crew = crewPose(s)
   const { cars, axles, rolling, idle, braking } = pose
-  // A low uneven engine beat, damped through the hitch. Never displace the
-  // ground contacts or the crane platform while its outriggers are deployed.
-  const beat = t * Math.PI * 4.6 + 0.22 * Math.sin(t * 3)
-  const vibration = idle * (0.072 * Math.sin(2 * beat) + 0.034 * Math.sin(beat))
   for (const { cx, w } of cars) {
     for (let x = cx - w / 2; x <= cx + w / 2; x += 9) oval(c, x, ground(x) + 1, 27, 4, '#4857802b')
   }
-  for (const [i, frame] of cars.entries()) {
-    const { cx } = frame
-    // Keep engine vibration local to the body, away from the hitches and wheels.
-    const cy = frame.cy + (i === 2 ? vibration : i === 1 ? vibration * 0.2 : 0)
-    const angle = frame.angle + (i === 2 ? idle * 0.00024 * Math.sin(beat + 0.8) : 0)
+  for (const i of cars.keys()) {
+    const { cx, cy, angle } = bodyPose(pose, i, t)
     c.save()
     if (i === 2) headlights(c, art.lights, ground, cx, cy, angle)
     c.translate(cx, cy)
@@ -137,6 +171,8 @@ export function train(
     }
     if (i === 1) {
       cabin(c, s, crew)
+      doorway(c, crew.door)
+      drawCrew(c, crew, t, true)
       hatch(c, crew)
       if (s.gear === 'radio') {
         box(c, -124, -166, 2, 40, '#292b3a')
@@ -172,10 +208,10 @@ export function train(
   }
   drawbar(c, pose.rearBar)
   drawbar(c, pose.frontBar)
-  if (crew.stopped) {
-    c.save()
-    c.translate(cars[1].cx, cars[1].cy)
-    onSnow(c, crew, t)
-    c.restore()
-  }
+  c.save()
+  c.translate(cars[1].cx, cars[1].cy)
+  c.rotate(cars[1].angle)
+  ladder(c)
+  drawCrew(c, crew, t, false)
+  c.restore()
 }

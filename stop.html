@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e1622" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <title>Стенд остановки · North expd</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="/mark.svg" alt="" />NORTH <b>EXPD</b></div>
+      <h1>Стенд остановки</h1>
+      <span id="storage">Сохранено локально</span>
+      <button id="copy" class="primary" aria-label="Скопировать настройки">
+        <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></svg>
+        <span aria-live="polite">Скопировать настройки</span>
+      </button>
+    </header>
+    <main>
+      <section class="workspace" aria-label="Просмотр остановки">
+        <div class="monitor panel">
+          <div id="preview" data-camera="cab">
+            <div class="view" id="original" hidden>
+              <canvas width="1440" height="810" aria-label="Текущая анимация в игре"></canvas>
+              <span>В игре · 4 с</span>
+            </div>
+            <div class="view" id="draft">
+              <canvas width="1440" height="810" aria-label="Анимация с выбранными параметрами"></canvas>
+              <span id="draftLabel">Три фазы</span>
+            </div>
+            <div class="toolbar">
+              <div id="camera" class="segmented" role="group" aria-label="Камера">
+                <button value="full">Состав</button>
+                <button value="tractor">Тягач</button>
+                <button value="cab">Кабина</button>
+              </div>
+              <button id="compare" aria-pressed="false" title="Сравнить с игрой в одном масштабе. Оба варианта останавливаются на отметке 0 с">
+                <svg viewBox="0 0 24 24"><path d="M9 4H2v16h7zM15 4h7v16h-7zM12 2v20"/></svg>
+                Сравнить
+              </button>
+            </div>
+          </div>
+          <div class="transport">
+            <button id="play" class="primary" aria-label="Пауза" title="Пауза (пробел)">
+              <svg viewBox="0 0 24 24"><path id="playIcon" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+            </button>
+            <button id="restart" title="С начала (R)" aria-label="С начала">
+              <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+            </button>
+            <button id="back" title="Кадр назад (←)" aria-label="Кадр назад">
+              <svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></svg>
+            </button>
+            <button id="next" title="Кадр вперёд (→)" aria-label="Кадр вперёд">
+              <svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg>
+            </button>
+            <button id="zero" title="Момент остановки (0)" aria-label="Момент остановки">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M12 11v2"/></svg>
+              <span>К остановке</span>
+            </button>
+            <div id="rate" class="segmented" role="group" aria-label="Темп воспроизведения">
+              <button value="0.25">0,25×</button>
+              <button value="0.5">0,5×</button>
+              <button value="1">1×</button>
+            </div>
+            <button id="loop" aria-label="Повтор" aria-pressed="true" title="Повтор">
+              <svg viewBox="0 0 24 24"><path d="m16 2 4 4-4 4M20 6H7a4 4 0 0 0-4 4v2m5 10-4-4 4-4m-4 4h13a4 4 0 0 0 4-4v-2"/></svg>
+            </button>
+          </div>
+        </div>
+        <section class="timeline panel" aria-label="Шкала времени">
+          <div class="timeline-head">
+            <div class="readout"><small>От остановки</small><span id="clock"></span></div>
+            <div class="readout speed" title="Левая шкала · пиксели сцены в секунду"><small>Скорость</small><span id="speed"></span></div>
+            <div class="readout acceleration" title="Правая шкала · изменение скорости за секунду"><small>Ускорение</small><span id="acceleration"></span></div>
+            <div class="readout nose" title="Относительно положения покоя. Минус означает кивок вниз"><small>Ход носа</small><span id="offset"></span></div>
+            <div id="period" class="segmented" role="group" aria-label="Участок торможения">
+              <button value="full">Целиком</button>
+              <button value="2">Финал</button>
+            </div>
+          </div>
+          <div class="charts">
+            <div id="phases" role="group" aria-label="Перейти к фазе торможения"></div>
+            <div class="plot">
+              <div id="bands"></div>
+              <div class="motion">
+                <div id="speedScale" class="scale speed" aria-label="Скорость, пикс/с"></div>
+                <div id="accelScale" class="scale acceleration" aria-label="Ускорение, пикс/с²"></div>
+                <svg id="motionChart" viewBox="0 0 900 100" preserveAspectRatio="none" aria-hidden="true">
+                  <path id="gameSpeed" class="reference speed"/>
+                  <path id="gameAccel" class="reference acceleration"/>
+                  <path id="speedPath" class="speed"/>
+                  <path id="accelPath" class="acceleration"/>
+                </svg>
+                <i class="marker speed" id="speedDot"></i>
+                <i class="marker acceleration" id="accelDot"></i>
+              </div>
+              <div class="travel">
+                <svg id="chart" viewBox="0 0 900 100" preserveAspectRatio="none" aria-hidden="true">
+                  <path id="neutral"/>
+                  <path id="baseline" class="reference nose"/>
+                  <path id="curve" class="nose"/>
+                </svg>
+                <i class="marker nose" id="noseDot"></i>
+              </div>
+              <div id="stopMark"></div>
+              <div id="cursor"></div>
+              <input id="seek" type="range" min="-8" max="1" step="any" aria-label="Время относительно остановки" />
+            </div>
+            <div id="ticks" aria-hidden="true"></div>
+          </div>
+          <div class="legend"><span id="phaseLabel"></span><span id="chartHint"></span></div>
+        </section>
+      </section>
+      <aside class="panel" aria-label="Настройки подвески">
+        <div class="settings-head">
+          <h2>Торможение</h2>
+          <button id="reset" title="Вернуть все параметры игры">
+            <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+            <span>Сбросить</span>
+          </button>
+        </div>
+        <div class="segmented" id="profile" role="group" aria-label="Профиль торможения">
+          <button value="three">Три фазы</button>
+          <button value="smoothstep">Smoothstep</button>
+        </div>
+        <section id="timing" aria-label="Длительность фаз">
+          <h3>Фазы <button id="fourSecond" title="1 + 2,5 + 0,5 с. Вибрации только до торможения и после выравнивания">В игре · 4 с</button><span id="summary"></span></h3>
+          <div id="durations"></div>
+        </section>
+        <h3 id="tuningTitle">Кивок кабины <button id="flat" title="Установить амплитуду отскока в 0%">Без отскока</button></h3>
+        <div class="segmented" id="presets" role="group" aria-label="Варианты подвески" hidden>
+          <button value="game">Прежний</button>
+          <button value="soft">Мягко</button>
+          <button value="flat">Без отскока</button>
+        </div>
+        <div id="controls"></div>
+        <div class="switches" role="group" aria-label="Вибрации">
+          <label title="Дрожь двигателя">Дрожь мотора<input type="checkbox" role="switch" id="engineVibration" /></label>
+          <label title="Неровности дороги">Неровности<input type="checkbox" role="switch" id="roadVibration" /></label>
+          <label id="quietRow" title="Гасить выбранные вибрации до завершения кивка и отскока">Гасить вибрации при торможении<input type="checkbox" role="switch" id="quietBraking" /></label>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <span><kbd>Пробел</kbd> Пауза</span>
+      <span><kbd>←</kbd> <kbd>→</kbd> По кадрам</span>
+      <span><kbd>0</kbd> Остановка</span>
+      <span><kbd>R</kbd> С начала</span>
+      <span>Стенд не меняет игру и её сохранение</span>
+    </footer>
+    <dialog id="export">
+      <h2>Ваши настройки</h2>
+      <p>Скопируйте выделенный текст, чтобы передать параметры.</p>
+      <textarea readonly aria-label="Настройки для копирования"></textarea>
+      <form method="dialog"><button class="primary">Закрыть</button></form>
+    </dialog>
+    <script type="module" src="/src/dev/stop.ts"></script>
+  </body>
+</html>

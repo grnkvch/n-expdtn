@@ -7,7 +7,7 @@ import { sprites } from './vehicles'
 import { train, trainPose } from './train'
 
 import { approach, remaining } from '../core/game'
-import { site } from './operation'
+import { craneActive, site } from './operation'
 
 export class PolarScene extends Phaser.Scene {
   private drawnAt = -1
@@ -67,7 +67,7 @@ export class PolarScene extends Phaser.Scene {
       c,
       s.current.kind === 'source',
       s.phase === 'result' || s.phase === 'plan',
-      s.phase === 'lift',
+      craneActive(s),
       pad + remaining(s),
       base - lift,
     )

@@ -2,7 +2,7 @@ import operation from '../../content/operation.json' with { type: 'json' }
 import { lengthOf, type Profile } from '../world/profile.ts'
 import { alternatives, block, nextSeed, region, type Block } from '../world/blocks.ts'
 
-import { approach, sample, timeline, windowSeconds, type Entry } from './motion.ts'
+import { approach, sample, stopAt, timeline, windowSeconds, type Entry } from './motion.ts'
 export { approach, windowSeconds } from './motion.ts'
 export type Gear = 'radio' | 'radar'
 export type Phase = 'travel' | 'choice' | 'brake' | 'bypass' | 'lift' | 'result' | 'plan' | 'fork'
@@ -47,7 +47,14 @@ export function itinerary(s: Expedition) {
   return timeline(s.current.profile, entry)
 }
 export function motion(s: Expedition) {
-  return sample(itinerary(s), s.ride, s.phase === 'bypass')
+  const line = itinerary(s)
+  // The trip clock stops with the wheels. The body and lamps finish on the
+  // operation clock, only once, without restarting during planning or boarding.
+  if (s.phase === 'lift') return stopAt(line.end, s.elapsed)
+  if (s.phase === 'plan' || s.phase === 'result') {
+    return { x: line.end, speed: 0, pitch: 0, braking: 0, vibration: 1 }
+  }
+  return sample(line, s.ride, s.phase === 'bypass')
 }
 export function remaining(s: Expedition) {
   return lengthOf(s.current.profile) - s.position
@@ -149,17 +156,24 @@ function transition(s: Expedition) {
   }
 }
 
+// Accumulated frame deltas can miss an exact deadline by a fraction of a
+// nanosecond. Keep the HUD and the first frame of the next phase in sync.
+const atBoundary = (t: number, boundary: number) => Math.abs(t - boundary) < 1e-9 ? boundary : t
+
 // Walk boundaries, not frames. A suspended open page can pass many deadlines.
 export function advance(s: Expedition, seconds: number) {
   if (!Number.isFinite(seconds) || seconds <= 0) return
   s.time += seconds
   while (seconds > 0) {
     const duration = Math.max(0, limit(s))
+    seconds = atBoundary(seconds, duration)
     const step = Math.min(seconds, duration)
     seconds -= step
     s.elapsed += step
     if (inMotion(s)) {
       s.ride += step
+      // An early choice enters 'brake' before the train starts slowing.
+      if (s.phase === 'choice' || s.phase === 'brake') s.ride = atBoundary(s.ride, itinerary(s).brake)
       const next = motion(s).x
       s.distance += next - s.position
       s.position = next

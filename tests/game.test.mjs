@@ -15,8 +15,12 @@ import {
   windowSeconds,
 } from '../src/core/game.ts'
 import { encode, restore } from '../src/core/save.ts'
+import { sample, timeline } from '../src/core/motion.ts'
 import { elevation, lengthOf } from '../src/world/profile.ts'
 import { routes } from '../src/world/blocks.ts'
+
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
+const stopDistance = 2640 / 13 // integral of the 1 + 2.5 + 0.5 s profile at 96 px/s
 
 function end(s) {
   advance(s, limit(s))
@@ -37,8 +41,8 @@ test('crew waits exactly eight seconds, then only one lift runs', () => {
   advance(s, 0.25)
   choose(s, id, 1)
   assert.equal(s.phase, 'brake')
-  assert.equal(remaining(s), 384)
-  assert.equal(limit(s), 8)
+  near(remaining(s), stopDistance)
+  near(limit(s), 4)
   end(s)
   assert.equal(s.phase, 'lift')
   assert.equal(remaining(s), 0)
@@ -137,8 +141,9 @@ test('long background interval equals small steps across many decisions', () => 
     b = copy.state
   }
   assert.deepEqual(seen, new Set(routes))
-  assert.ok(Math.abs(a.distance - b.distance) < 1e-6)
-  assert.deepEqual({ ...a, distance: b.distance }, b)
+  // The new brake point is at a fractional second on each leg.
+  for (const key of ['distance', 'position', 'ride', 'elapsed']) near(a[key], b[key])
+  assert.deepEqual({ ...a, distance: b.distance, position: b.position, ride: b.ride, elapsed: b.elapsed }, b)
   assert.ok(b.installed > 30)
   assert.ok(b.log.length <= 8)
 })
@@ -167,13 +172,13 @@ test('smooth launch, sustained climb, checked descent, moving approach and braki
   assert.ok(at(21) < 75 && at(31) < 70)
   assert.ok(at(46) > 100 && at(52) < 90 && at(58) > 100)
   stop(s, 'choice')
-  assert.equal(remaining(s), 1152)
+  near(remaining(s), stopDistance + 8 * 96)
   advance(s, 4)
-  assert.equal(remaining(s), 768)
+  near(remaining(s), stopDistance + 4 * 96)
   pick(s, 0)
   assert.equal(motion(s).speed, 96)
-  advance(s, 8)
-  assert.equal(motion(s).speed, 48)
+  advance(s, 6)
+  near(motion(s).speed, 672 / 13)
   const copy = restore(encode(s, false)).state
   end(copy)
   assert.equal(copy.phase, 'lift')
@@ -196,8 +201,8 @@ test('all authored runs leave eight moving seconds and a flat crane pad', () => 
     assert.ok(s.time > 50)
     end(s)
     assert.equal(motion(s).speed, 96)
-    assert.equal(remaining(s), 384)
-    assert.equal(limit(s), 8)
+    near(remaining(s), stopDistance)
+    near(limit(s), 4)
     assert.equal(elevation(profile, s.position), 0)
     end(s)
     assert.equal(motion(s).speed, 0)
@@ -212,7 +217,7 @@ test('v1 migration preserves clock, remaining decision, cargo transfer and odome
   assert.equal(pending.distance, 2480)
   assert.equal(limit(pending), 2)
   assert.equal(pending.time, 25)
-  assert.equal(remaining(pending), 576)
+  near(remaining(pending), stopDistance + 2 * 96)
   s.phase = 'lift'
   const crane = load()
   assert.equal(crane.elapsed - op.prepare, 6)
@@ -233,8 +238,10 @@ test('v2 keeps position during launch, braking and a rolling entry', () => {
   assert.ok(Math.abs(motion(launch).x - launch.position) < 1e-6)
   const s = begin(1)
   stop(s, 'brake')
-  advance(s, 4)
-  assert.equal(motion(load({ ...s, ride: s.ride + 1 })).speed, 48)
+  // v2 had a one-second longer launch and an eight-second stop.
+  const braking = load({ ...s, time: 74, ride: 74, elapsed: 4, position: 5687, distance: 6071 })
+  near(motion(braking).x, 5687)
+  assert.ok(motion(braking).speed > 0 && motion(braking).speed < 96)
   stop(s, 'choice')
   pick(s, 1)
   end(s)
@@ -261,7 +268,33 @@ test('brake lights distinguish a climb from a braked descent and an accepted sto
   assert.equal(motion(bypass).braking, 0)
   assert.equal(motion(s).braking, 1)
   end(s)
+  assert.equal(motion(s).braking, 1)
+  advance(s, 0.825)
+  near(motion(s).braking, 0.5)
+  advance(s, 0.05)
   assert.equal(motion(s).braking, 0)
+})
+
+test('brake lights switch sharply at both ends of each braked descent and final approach', () => {
+  for (const profile of routes) {
+    const line = timeline(profile, 'first')
+    const light = (t) => sample(line, t).braking
+    near(light(line.brake), 0)
+    near(light(line.brake + 0.025), 0.5)
+    near(light(line.brake + 0.05), 1)
+    near(light(line.stop), 1)
+    near(light(line.stop + 0.8), 1)
+    near(light(line.stop + 0.825), 0.5)
+    near(light(line.stop + 0.85), 0)
+    for (const [i, cue] of line.cues.entries()) {
+      if (!cue.braking) continue
+      const start = line.cues[i - 1].time
+      assert.equal(light(start), 0)
+      assert.equal(light(start + 0.06), 1)
+      assert.equal(light(cue.time - 0.06), 1)
+      assert.equal(light(cue.time), 0)
+    }
+  }
 })
 
 test('v3 reload keeps the crane frame and the old departure deadline', () => {
@@ -278,4 +311,39 @@ test('v3 reload keeps the crane frame and the old departure deadline', () => {
   end(leaving)
   assert.equal(leaving.leg, 2)
   assert.equal(leaving.loaded, true)
+})
+
+test('old v4 approach, Smoothstep and parked saves keep position, decision and operation progress', () => {
+  // First route before the change: choice at 61, brakes at 69, stopped at 77.
+  for (const [phase, ride, position, elapsed] of [
+    ['choice', 62, 4703, 1],
+    ['bypass', 72, 5663, 5],
+    ['brake', 69, 5375, 0],
+    ['brake', 70, 5469.59375, 1],
+    ['brake', 73, 5687, 4],
+    ['brake', 76, 5757.59375, 7],
+    ['lift', 77, 5759, 9.5],
+  ]) {
+    const time = ride + (phase === 'lift' ? elapsed : 0)
+    const state = { ...begin(190), phase, ride, position, elapsed, time, distance: position + 384 }
+    const { state: s, paused } = restore(JSON.stringify({ version: 4, paused: true, state }))
+    assert.ok(paused)
+    assert.deepEqual({ ...s, ride }, state)
+    near(motion(s).x, position)
+    assert.deepEqual(restore(encode(s, true)).state, s)
+    if (phase === 'choice') near(limit(s), 7)
+    if (phase === 'bypass') {
+      near(limit(s), 1)
+      assert.equal(motion(s).braking, 0)
+      end(s)
+      assert.equal(s.previous.complete, false)
+      continue
+    }
+    stop(s, 'lift')
+    near(s.distance, 6143)
+    end(s)
+    assert.equal(s.loaded, true)
+    assert.equal(s.installed, 0)
+    assert.equal(motion(s).braking, 0)
+  }
 })
